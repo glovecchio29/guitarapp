@@ -1121,6 +1121,20 @@ svg .zone-num { font: 700 10px var(--font-mono); fill: var(--fg, #e9ecef); text-
 .zone-save input { flex: 1 1 220px; }
 .zone-preset { font-size: 13px; padding: 6px 10px; }
 .zone-preset[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+/* ---- sblocco ---- */
+.pro-sheet .sheet-body { display: grid; gap: 14px; }
+.pro-why { font-size: 15px; margin: 0; }
+.pro-list { margin: 0; padding-left: 18px; display: grid; gap: 4px; color: var(--fg); }
+.pro-list li { line-height: 1.4; }
+.pro-price { font-size: 26px; font-weight: 700; margin: 0; }
+.pro-price small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); margin-top: 2px; }
+.pro-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.pro-msg { margin: 0; }
+.pro-lock { font-size: 11.5px; color: var(--muted); margin-left: 6px; font-weight: 500; }
+.ear-ex.pro-locked b::after, .pro-locked-label::after { content: " · completo"; font-size: 11px; font-weight: 500; color: var(--muted); }
+.zone-panel.pro-off > :not(.board-head):not(.pro-cta) { opacity: .45; }
+.pro-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 10px; margin: 8px 0; }
+.pro-cta .hint { margin: 0; flex: 1 1 200px; }
 </style>
 
 <div class="app">
@@ -2460,7 +2474,7 @@ function boardContext() {
       kind: scale.parent || scale.deg.length === 5 ? "Box" : "Posizione",
     };
     if (zl) { out.zones = zonesResolve(zl, out); if (out.zones.length) out.pos = null; else delete out.zones; }
-    if (st.tab === "scale" && typeof HP !== "undefined" && HP) {
+    if (st.tab === "scale" && typeof HP !== "undefined" && HP && isPro()) {
       if (HP.on) { out.handEdit = handNotes(); out.zones = undefined; out.pos = null; }
       else if (st.handOn && st.handPath?.length) { out.hand = handNotes(); out.pos = null; out.zones = undefined; }
     }
@@ -3464,6 +3478,7 @@ function renderAll() {
   if (st.tab === "ear") earRender();
   if (PERSONALE) ascPlace();
   if (st.tab === "scale" && typeof zonesUi === "function") setTimeout(() => { zonesUi(); sjUi(); handBar(); }, 0);
+  if (!PERSONALE && typeof proApplyUi === "function") setTimeout(() => { proApplyUi(); proChordsNote(); }, 0);
   if (st.tab !== "scale" && typeof ZD !== "undefined" && ZD?.on) zoneDrawSet(false);
   if (st.tab !== "scale" && typeof HP !== "undefined" && HP?.on) { HP.on = false; $("boardWrap").classList.remove("hand-edit"); handBar(); }
   $("labelsQuick").hidden = ["library", "player", "tuner", "ear"].includes(st.tab);
@@ -3834,6 +3849,7 @@ $("earBox").addEventListener("click", e => {
 });
 $("earPick").addEventListener("click", e => {
   const b = e.target.closest("[data-ex]"); if (!b) return;
+  if (!isPro() && (EAR_EX.find(x => x.id === b.dataset.ex)?.lvl || 1) > 2) { needPro("orecchio"); return; }
   singStop(); if (b.dataset.ex !== "sing") micRelease(); ES.open = true; window.scrollTo(0, 0); st.earEx = b.dataset.ex; ES.q = null; ES.sess = { ok: 0, n: 0, streak: 0 }; save(); earRender(true);
 });
 $("earBox").addEventListener("click", e => {
@@ -4526,6 +4542,7 @@ async function libAdd(files, openLast) {
     let meta = LIB.items.find(x => x.id === id);
     try {
       if (!meta) {
+        if (!isPro() && LIB.items.length >= 2) { needPro("brani"); continue; }
         meta = { id, name: f.name.replace(/\.[^.]+$/, ""), file: f.name, type: f.type || "audio/mpeg", size: f.size, added: now, last: now };
         await libReq("audio", "readwrite", s => s.put(f, id));
         await libReq("meta", "readwrite", s => s.put(meta));
@@ -4679,6 +4696,7 @@ function plLoad(file, meta) {
   try { PL.sections = JSON.parse(localStorage.getItem(PL.key) || "[]"); } catch (e) { PL.sections = []; }
   PL.buf = null; PL.chords = null; PL.chSel = -1; PL.chIdx = -2; PL.busy = false; PL.chHist = []; PL.chScope = "one";
   try { PL.chords = JSON.parse(localStorage.getItem(PL.key + ":ch") || "null"); } catch (e) { PL.chords = null; }
+  PL.chordsFull = null; plChordsGate();
   stmReset(); sepReset(); PL.chProgP = 0; renderAll(); plRenderSections(); plChordsRender(); plApplyPitch(); plPitchUi(); tbRestore(); voRestore(); stmRestore(); sepRestore(); vdRestore(); plModeApply(); plPrepRender(true);
   file.arrayBuffer().then(buf => ac().decodeAudioData(buf)).then(buf => { PL.buf = buf; PL.peaks = plPeaks(buf, 2000); plDraw(); plChordsRender(); if (PL.gp) { tbRender(); tbSync(); } plAutoPrep(); })
     .catch(() => { PL.peaks = null; plDraw(); plChordsRender(); });
@@ -4987,8 +5005,8 @@ async function alignWithSheet(sh, say, extra = {}) {
     if (PL.key !== key) return;
     if (old) { PL.chHist = PL.chHist || []; PL.chHist.push(JSON.stringify(old.segs)); res.strum = old.strum; res.fromSong = old.fromSong; }
     res.sheet = { n: sh.seq.length, vocab: sh.vocab.length, ...extra };
-    PL.chords = res; PL.chSel = -1; PL.sheetOpen = false; PL.busy = false;
-    plSaveChords(); plChordsRender(); plDraw(); if (PL.gp) tbSync();
+    PL.chords = res; PL.chordsFull = null; PL.chSel = -1; PL.sheetOpen = false; PL.busy = false;
+    plSaveChords(); plChordsGate(); plChordsRender(); plDraw(); if (PL.gp) tbSync();
     say(`Fatto: ${res.segs.filter(x => x.q !== "N").length} cambi di accordo a tempo con il brano.${PL.gp ? " La tab ora segue il brano." : ""}`);
   } catch (err) { console.error(err); say("Non sono riuscito a mettere a tempo gli accordi."); }
   PL.busy = false;
@@ -6937,6 +6955,7 @@ function sepSync(hard) {
 }
 function sepUi() {
   if (!$("sepGo")) return;
+  if (!isPro() && st.sepMode !== "two") st.sepMode = "two";        // versione gratuita: solo voce e base
   const has = !!SEP.els, c = sepCfg();
   $("sepGo").hidden = has || SEP.busy; $("sepStop").hidden = !SEP.busy; $("sepDel").hidden = !has || SEP.busy; $("sepReset").hidden = !has || !sepOn();
   $("sepProg").hidden = !SEP.busy; $("sepMix").hidden = !has;
@@ -6964,7 +6983,7 @@ $("sepMix").addEventListener("click", e => {
   if (so) sepChange(c => { c.solo = c.solo === so.dataset.solo ? null : so.dataset.solo; });
 });
 $("sepMix").addEventListener("input", e => { const r = e.target.closest("[data-vol]"); if (r) sepChange(c => { c.vol = c.vol || {}; c.vol[r.dataset.vol] = +r.value; }); });
-$("sepModeF").addEventListener("click", e => { const b = e.target.closest("[data-sepmode]"); if (!b) return; st.sepMode = b.dataset.sepmode; save(); sepUi(); });
+$("sepModeF").addEventListener("click", e => { const b = e.target.closest("[data-sepmode]"); if (!b) return; if (b.dataset.sepmode === "four" && !needPro("tracce4")) return; st.sepMode = b.dataset.sepmode; save(); sepUi(); });
 $("sepReset").addEventListener("click", () => sepChange(c => { c.vol = {}; c.mute = {}; c.solo = null; }));
 $("sepDel").addEventListener("click", () => {
   if (PL.libId) Object.values(SEP_MODES).forEach(md => md.stems.forEach(([s]) => libReq("audio", "readwrite", st2 => st2.delete(PL.libId + ":sep:" + s)).catch(() => {})));
@@ -6975,6 +6994,10 @@ $("sepStop").addEventListener("click", () => { SEP.worker?.terminate(); SEP.work
 $("sepGo").addEventListener("click", sepStart);
 async function sepStart() {
   if (SEP.busy || !PL.audio) return;
+  if (!isPro()) {                                        // versione gratuita: un brano di prova, solo voce e base
+    if (st.sepTrial && st.sepTrial !== PL.libId) { needPro("separa"); return; }
+    st.sepMode = "two"; save();
+  }
   const key = PL.key, libId = PL.libId, mode = SEP_MODES[st.sepMode] ? st.sepMode : "four", md = SEP_MODES[mode];
   SEP.busy = true; $("sepMsg").dataset.keep = "1"; $("sepMsg").textContent = "Leggo il brano…"; $("sepBar").style.width = "0%"; sepUi();
   try {
@@ -6997,6 +7020,7 @@ async function sepStart() {
           for (const other of Object.values(SEP_MODES)) for (const [s] of other.stems) if (!m.stems[s]) { try { await libReq("audio", "readwrite", st2 => st2.delete(libId + ":sep:" + s)); } catch (er) {} }
           for (const [s] of md.stems) { try { await libReq("audio", "readwrite", st2 => st2.put(m.stems[s], libId + ":sep:" + s)); } catch (er) {} }
           libUpdate(libId, { sep: mode });
+          if (!isPro() && !st.sepTrial) { st.sepTrial = libId; save(); }   // la prova gratuita vale solo se la separazione è riuscita
         }
         const mb = md.stems.reduce((a, [s]) => a + m.stems[s].size, 0) / 1e6;
         if (PL.key === key) { sepSaveCfg({}); sepSet(m.stems, mode); } else sepUi();
@@ -7105,6 +7129,7 @@ document.addEventListener("click", e => {
 if (!st.plMode) st.plMode = "chords";
 function plModeApply() {
   if (!PERSONALE && st.plMode === "voice") st.plMode = "chords";   // Canta non c'è in Fretroot
+  if (!isPro() && PRO_MODES[st.plMode]) st.plMode = "chords";
   const m = st.plMode;
   document.querySelectorAll("#plModes [data-plm]").forEach(b => { const on = b.dataset.plm === m; b.setAttribute("aria-pressed", String(on)); b.setAttribute("aria-selected", String(on)); });
   document.querySelectorAll("#plMain [data-plm-of]").forEach(el => el.classList.toggle("plm-off", el.dataset.plmOf !== m));
@@ -7113,7 +7138,7 @@ function plModeApply() {
   if (m === "voice") setTimeout(() => voDraw(), 0);
   if (m === "strum" && PL.chords) stRender();
 }
-$("plModes").addEventListener("click", e => { const b = e.target.closest("[data-plm]"); if (!b) return; st.plMode = b.dataset.plm; save(); plModeApply(); plPrepRender(true); if (PERSONALE) ascPlace(); });
+$("plModes").addEventListener("click", e => { const b = e.target.closest("[data-plm]"); if (!b) return; if (PRO_MODES[b.dataset.plm] && !needPro(PRO_MODES[b.dataset.plm])) return; st.plMode = b.dataset.plm; save(); plModeApply(); plPrepRender(true); if (PERSONALE) ascPlace(); });
 // adesso / poi in piccolo, nelle modalità diverse da Accordi
 function plNowMini() {
   if ($("plNowMini").hidden || !PL.chords || !PL.audio) return;
@@ -7167,6 +7192,7 @@ $("plPrep").addEventListener("click", e => {
   const go = e.target.closest("[data-ppgo]"), li = e.target.closest("[data-pp]");
   if (go) {
     const g = go.dataset.ppgo;
+    if ((g === "strum" || g === "tab") && !needPro(g === "strum" ? "pennate" : "tab")) return;
     if (g === "detect") plDetect();
     if (g === "strum") { st.plMode = "strum"; plModeApply(); stExtract(); }
     if (g === "voice") { st.plMode = "voice"; save(); plModeApply(); $("voFile").click(); }
@@ -7841,7 +7867,7 @@ function plChordsLive() {
   plBoardRender();
 }
 function plSaveChords() {
-  try { localStorage.setItem(PL.key + ":ch", JSON.stringify(PL.chords)); } catch (e) {}
+  try { localStorage.setItem(PL.key + ":ch", JSON.stringify(plChordsForSave())); } catch (e) {}
   const k = plChKey(); libUpdate(PL.libId, { chords: !!PL.chords, keyName: k ? `${noteName(k.r)} ${keyShort(k.id)}` : null });
 }
 async function plDetect() {
@@ -7853,11 +7879,11 @@ async function plDetect() {
   try {
     const res = await crAnalyze(buf, p => { if (PL.key !== key) return; PL.chProgP = p; const b = $("plProg"); if (b) b.style.width = Math.round(p * 100) + "%"; plPrepRender(); });
     if (PL.key !== key) return;            // nel frattempo è stato aperto un altro brano: questo risultato non gli appartiene
-    PL.chords = res; PL.chords.ms = Math.round(performance.now() - t0);
-    plSaveChords();
+    PL.chords = res; PL.chordsFull = null; PL.chords.ms = Math.round(performance.now() - t0);
+    plSaveChords(); plChordsGate();
   } catch (err) { if (PL.key !== key) return; PL.chords = null; $("plChBody").innerHTML = `<p class="hint">Non sono riuscito ad analizzare il brano.</p>`; }
   PL.busy = false; plChordsRender(); plDraw(); plPrepRender();
-  if (PL.key === key && PL.chords && !PL.chords.fromSong) stExtract();     // poi le pennate, da sole
+  if (PL.key === key && PL.chords && !PL.chords.fromSong && isPro()) stExtract();     // poi le pennate, da sole (con lo sblocco)
 }
 $("plChTools").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
@@ -7983,7 +8009,7 @@ $("melody").innerHTML = MEL_KINDS.map(([v, n]) => `<option value="${v}">${n}</op
 for (const id of ["style", "bassKind", "compKind", "melody"]) $(id).addEventListener("change", e => { st[id] = e.target.value; renderAll(); });
 $("newMel").addEventListener("click", () => { st.melSeed = Math.floor(Math.random() * 1e9); save(); });
 $("countIn").addEventListener("change", e => { st.countIn = e.target.checked; save(); });
-$("btPlay").addEventListener("click", () => { if (playing === "main") stopAll(); else btStart(); });
+$("btPlay").addEventListener("click", () => { if (playing === "main") stopAll(); else if (needPro("base")) btStart(); });
 st.vol = { ...DEFAULTS.vol, ...(st.vol || {}) };
 $("mixer").innerHTML = PARTS.map(([k, n]) => `<label><span>${n}<output id="vo-${k}">${st.vol[k]}</output></span><input type="range" min="0" max="100" data-k="${k}" value="${st.vol[k]}"></label>`).join("");
 $("mixer").addEventListener("input", e => {
@@ -8156,9 +8182,10 @@ for (const id of ["labels", "lang", "chordType", "colors", "view", "mbOrient", "
 $("ghost").addEventListener("change", e => { st.ghost = e.target.checked; renderAll(); });
 $("lefty").addEventListener("change", e => { st.lefty = e.target.checked; renderAll(); });
 $("phoneBoard").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; st.phoneBoard = b.dataset.v; save(); renderAll(); });
-$("progInput").addEventListener("input", e => { st.prog = e.target.value; st.presetIdx = null; st.progSel = 0; renderAll(); });
+$("progInput").addEventListener("input", e => { if (!isPro()) { e.target.value = st.prog; needPro("progressioni"); return; } st.prog = e.target.value; st.presetIdx = null; st.progSel = 0; renderAll(); });
 $("presets").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
+  if (!isPro() && +b.dataset.i !== 0) { needPro("progressioni"); return; }
   stopAll(); st.presetIdx = +b.dataset.i; st.progSel = 0;
   // i numeri romani dell'esempio valgono in maggiore o in minore: adegua la scala se serve
   const wantMinor = !!PRESETS[st.presetIdx].minor, isMinor = semisOf(scaleById(st.keyScale)).includes(3);
@@ -8195,7 +8222,7 @@ $("next").addEventListener("click", () => {
 });
 $("play").addEventListener("click", () => {
   if (playing === "main") { stopAll(); return; }
-  if (st.tab === "prog") btStart();
+  if (st.tab === "prog") { if (needPro("base")) btStart(); }
   else if (current.cfg?.hand) playSequence(current.cfg.hand.map(n => n.midi), "main", current.cfg.hand.map(n => n.s + ":" + n.f));
   else if (current.cfg?.zones) { const z = zoneSeq(current.cfg); playSequence(z.midis, "main", z.keys); }
   else playSequence(upDown(sequenceFor(current.cfg)), "main");
@@ -8894,6 +8921,7 @@ if (!Array.isArray(st.zones)) st.zones = [];
 if (!Array.isArray(st.zoneSets)) st.zoneSets = [];
 const ZONE_L = "ABCD";
 function zonesActive() {
+  if (!isPro()) return null;
   if (st.tab === "drill" && ZP_STAGE) return ZP_STAGE;
   return st.tab === "scale" && st.zonesOn && st.zones?.length ? st.zones : null;
 }
@@ -9082,6 +9110,7 @@ function sjUi() {
   $("sjStyle").value = st.style;
 }
 $("sjPlay").addEventListener("click", () => {
+  if (!needPro("base")) return;
   if (SJ.on && playing === "main") { stopAll(); SJ.on = false; sjUi(); return; }
   SJ.on = true; renderAll(); btStart(); sjUi();
 });
@@ -9191,6 +9220,167 @@ $("zonePlay").addEventListener("click", () => {
   const c2 = current.cfg; if (!c2?.zones) return;
   const zq = zoneSeq(c2); playSequence(zq.midis, "main", zq.keys);
 });
+
+// ===================== Sblocco di Fretroot (acquisto una tantum su Google Play) =====================
+// Versione personale: tutto sbloccato. Fretroot gratis: le parti della tabella in PIANO_RELEASE.md restano bloccate
+// finché non c'è l'acquisto "fretroot_completo" (prodotto in-app non consumabile). Nessun server: lo stato viene da
+// Google Play (getPurchases) e resta salvato sul telefono per l'uso senza connessione.
+var PRO_ID = "fretroot_completo";
+var PRO_MODES = { tab: "tab", strum: "pennate", video: "video" };
+const PRO_WHY = {
+  brani: "Nella versione gratuita puoi tenere 2 brani nella libreria.",
+  accordi: "Nella versione gratuita gli accordi e \"cosa suonare\" arrivano al primo minuto del brano.",
+  tab: "Le tablature Guitar Pro e MusicXML a tempo col brano sono nella versione completa.",
+  pennate: "Le pennate ricavate dal brano sono nella versione completa.",
+  video: "I video da YouTube, fotogramma per fotogramma, sono nella versione completa.",
+  separa: "Nella versione gratuita puoi separare voce e base di un brano di prova.",
+  tracce4: "La separazione in 4 tracce (voce, batteria, basso, altro) è nella versione completa.",
+  progressioni: "Nella versione gratuita c'è una progressione di esempio: le tue progressioni sono nella versione completa.",
+  base: "Le basi ritmiche sono nella versione completa.",
+  orecchio: "Nella versione gratuita ci sono i primi due livelli degli esercizi d'orecchio.",
+  zone: "Zone, slide e percorsi sul manico sono nella versione completa.",
+  info: "",
+};
+var PRO = { price: "12,99 €", plugin: null, ready: false, busy: false };
+function isPro() { return PERSONALE || !!st.pro; }
+function needPro(why) { if (isPro()) return true; proSheet(true, why); return false; }
+function proSheet(open, why) {
+  let sh = $("proSheet");
+  if (!sh) {
+    sh = document.createElement("aside"); sh.className = "sheet pro-sheet"; sh.id = "proSheet"; sh.setAttribute("role", "dialog"); sh.setAttribute("aria-modal", "true"); sh.setAttribute("aria-labelledby", "proTitle"); sh.hidden = true;
+    sh.innerHTML = `<div class="sheet-head"><h2 id="proTitle">Fretroot completo</h2><button class="iconbtn" id="proClose" aria-label="Chiudi">✕</button></div>
+      <div class="sheet-body">
+        <p class="pro-why" id="proWhy"></p>
+        <ul class="pro-list">
+          <li>Brani illimitati nella libreria</li>
+          <li>Accordi e "cosa suonare" su tutto il brano</li>
+          <li>Separazione delle tracce su tutti i brani: voce e base o 4 tracce</li>
+          <li>Tablature Guitar Pro e MusicXML a tempo col brano</li>
+          <li>Pennate (beta) e video da YouTube</li>
+          <li>Le tue progressioni e le basi ritmiche</li>
+          <li>Zone, slide e percorsi sul manico</li>
+          <li>Tutti i livelli degli esercizi d'orecchio</li>
+        </ul>
+        <p class="pro-price" id="proPrice"></p>
+        <div class="pro-actions"><button class="btn primary" type="button" id="proBuy">Sblocca</button><button class="btn" type="button" id="proRestore">Ripristina l'acquisto</button></div>
+        <p class="hint pro-msg" id="proMsg"></p>
+      </div>`;
+    const bg = document.createElement("div"); bg.className = "sheet-bg"; bg.id = "proSheetBg"; bg.hidden = true;
+    document.body.append(bg, sh);
+    $("proClose").addEventListener("click", () => proSheet(false)); bg.addEventListener("click", () => proSheet(false));
+    $("proBuy").addEventListener("click", proBuy); $("proRestore").addEventListener("click", () => proCheck(true, true));
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("proSheet").hidden) proSheet(false); });
+  }
+  if (open) {
+    $("proWhy").textContent = PRO_WHY[why] || "Sblocca tutte le funzioni di Fretroot.";
+    $("proMsg").textContent = ""; proSheetUi();
+  }
+  sh.hidden = !open; $("proSheetBg").hidden = !open;
+  if (open) setTimeout(() => $("proBuy").focus(), 30);
+}
+function proSheetUi() {
+  if (!$("proSheet")) return;
+  const pro = isPro(), store = !!PRO.plugin;
+  $("proTitle").textContent = pro ? "Fretroot completo: sbloccato" : "Fretroot completo";
+  $("proPrice").innerHTML = pro ? "Grazie! Hai tutte le funzioni." : `${PRO.price}<small>Una volta sola, nessun abbonamento. Pagamento con Google Play.</small>`;
+  $("proBuy").hidden = pro; $("proBuy").textContent = `Sblocca per ${PRO.price}`;
+  $("proBuy").disabled = PRO.busy || (!store && !PRO_TEST); $("proRestore").disabled = PRO.busy || !store;
+  if (!store && !pro) $("proMsg").textContent = PRO_TEST ? "Prova: l'acquisto è simulato, nessun pagamento." : "L'acquisto si fa dall'app Fretroot per Android.";
+}
+var PRO_TEST = /[?&]prova(&|$)/.test(location.search);
+async function proInit() {
+  if (PERSONALE) return;
+  const P = window.Capacitor?.Plugins?.NativePurchases; if (!P) { proApplyUi(); return; }
+  try { const r = await P.isBillingSupported(); if (!r?.isBillingSupported) { proApplyUi(); return; } } catch (e) { proApplyUi(); return; }
+  PRO.plugin = P;
+  try { const r = await P.getProduct({ productIdentifier: PRO_ID, productType: "inapp" }); if (r?.product?.priceString) PRO.price = r.product.priceString; } catch (e) {}
+  await proCheck(false);
+}
+// stato dell'acquisto da Google Play: acquistato = purchaseState "1" (in attesa = "2", non sblocca ancora)
+async function proCheck(fromUser, restore) {
+  if (!PRO.plugin) { proApplyUi(); return; }
+  PRO.busy = true; proSheetUi();
+  try {
+    if (restore) { try { await PRO.plugin.restorePurchases(); } catch (e) {} }
+    const r = await PRO.plugin.getPurchases({ productType: "inapp" }), list = r?.purchases || [];
+    const mine = list.filter(x => x.productIdentifier === PRO_ID), ok = mine.some(x => x.purchaseState == null || String(x.purchaseState) === "1");
+    const pending = !ok && mine.some(x => String(x.purchaseState) === "2");
+    proSet(ok);
+    if (fromUser && $("proMsg")) $("proMsg").textContent = ok ? "Acquisto trovato: Fretroot è sbloccato." : pending ? "Il pagamento è in attesa: lo sblocco arriva appena Google Play lo conferma." : "Nessun acquisto trovato con questo account Google.";
+  } catch (e) { if (fromUser && $("proMsg")) $("proMsg").textContent = "Non riesco a controllare gli acquisti: riprova con la connessione attiva."; }
+  PRO.busy = false; proSheetUi();
+}
+async function proBuy() {
+  if (PRO.busy || isPro()) return;
+  if (!PRO.plugin) { if (PRO_TEST) proSet(true); return; }
+  PRO.busy = true; proSheetUi(); $("proMsg").textContent = "Apro Google Play…";
+  try {
+    await PRO.plugin.purchaseProduct({ productIdentifier: PRO_ID, productType: "inapp", quantity: 1 });
+    PRO.busy = false; await proCheck(true);
+  } catch (e) {
+    PRO.busy = false; const msg = String(e?.message || e || "");
+    $("proMsg").textContent = /cancel/i.test(msg) ? "Acquisto annullato." : "Acquisto non riuscito: " + msg.slice(0, 120);
+    proSheetUi();
+  }
+}
+function proSet(ok) {
+  ok = !!ok; if (!!st.pro === ok) { proApplyUi(); return; }
+  st.pro = ok; save();
+  if (ok) {                                              // sblocco: torna il brano intero degli accordi, si riaprono le parti bloccate
+    if (PL.chordsFull) { PL.chords = plChordsForSave(); PL.chordsFull = null; plChordsRender(); plDraw(); plPrepRender(true); }
+  } else plChordsGate();
+  renderAll(); if (typeof sepUi === "function") sepUi(); proApplyUi(); proSheetUi();
+}
+// accordi del solo primo minuto (60 s): il brano intero resta salvato in PL.chordsFull
+function plChordsGate() {
+  if (isPro() || !PL.chords?.segs || PL.chords.locked) return;
+  const full = PL.chords, cut = full.segs.filter(x => x.t < 60);
+  PL.chordsFull = full;
+  PL.chords = { ...full, segs: [...cut, { t: 60, pc: 0, q: "N", locked: true }], locked: true };
+}
+function plChordsForSave() {
+  if (!PL.chords?.locked || !PL.chordsFull) return PL.chords;
+  const head = PL.chords.segs.filter(x => !x.locked && x.t < 60), tail = PL.chordsFull.segs.filter(x => x.t >= 60);
+  const { locked, ...rest } = PL.chords;
+  return { ...PL.chordsFull, ...rest, segs: [...head, ...tail] };
+}
+// segni "completo" sulle parti bloccate e riga nelle impostazioni
+function proApplyUi() {
+  if (PERSONALE) return;
+  const pro = isPro();
+  document.querySelectorAll("#plModes [data-plm]").forEach(b => b.classList.toggle("pro-locked-label", !pro && !!PRO_MODES[b.dataset.plm]));
+  document.querySelectorAll("#earPick [data-ex]").forEach(b => b.classList.toggle("pro-locked", !pro && (EAR_EX.find(x => x.id === b.dataset.ex)?.lvl || 1) > 2));
+  const zp = $("zonePanel");
+  if (zp) {
+    zp.classList.toggle("pro-off", !pro);
+    let c = $("zoneProCta");
+    if (!pro && !c) { c = document.createElement("div"); c.className = "pro-cta"; c.id = "zoneProCta"; c.innerHTML = `<p class="hint">Zone, slide e percorsi sul manico sono nella versione completa.</p><button class="btn" type="button" data-pro="zone">Scopri Fretroot completo</button>`; zp.querySelector(".board-head").after(c); }
+    if (c) c.hidden = pro;
+  }
+  let row = $("proRow");
+  if (!row) {
+    const g = document.querySelector("#settingsSheet .sheet-body");
+    if (g) { row = document.createElement("div"); row.className = "set-group"; row.id = "proRow"; g.prepend(row); }
+  }
+  if (row) row.innerHTML = `<h3>Fretroot completo</h3><p class="hint">${pro ? "Sbloccato: hai tutte le funzioni." : "Versione gratuita: alcune funzioni sono limitate."}</p><button class="btn" type="button" data-pro="info">${pro ? "Dettagli" : "Sblocca per " + PRO.price}</button>`;
+  if (PRO_TEST && row && !PRO.plugin) row.insertAdjacentHTML("beforeend", ` <button class="btn" type="button" id="proTestLock">${pro ? "Prova: blocca di nuovo" : "Prova: sblocca"}</button>`);
+  const tl = $("proTestLock"); if (tl) tl.onclick = () => proSet(!isPro());
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-pro]"); if (b) { e.preventDefault(); proSheet(true, b.dataset.pro); } });
+// zone: senza lo sblocco ogni comando del pannello apre la schermata di sblocco
+["zonePanel", "zoneDraw", "handEdit2"].forEach(id => $(id)?.addEventListener("click", e => {
+  if (isPro() || e.target.closest("[data-pro]")) return;
+  if (e.target.closest("button, input, select, label")) { e.preventDefault(); e.stopImmediatePropagation(); proSheet(true, "zone"); }
+}, true));
+// accordi bloccati: un avviso sotto l'elenco
+function proChordsNote() {
+  if (PERSONALE) return;
+  let n = $("proChNote");
+  const show = !isPro() && !!PL.chords?.locked;
+  if (show && !n) { n = document.createElement("div"); n.className = "pro-cta"; n.id = "proChNote"; n.innerHTML = `<p class="hint">Accordi e "cosa suonare" fino al primo minuto. Con Fretroot completo li hai su tutto il brano.</p><button class="btn" type="button" data-pro="accordi">Sblocca</button>`; $("plChBody")?.before(n); }
+  if (n) n.hidden = !show;
+}
+if (!PERSONALE) { proInit(); setTimeout(proApplyUi, 0); new MutationObserver(() => proApplyUi()).observe($("earPick"), { childList: true }); }
 window.addEventListener("hashchange", () => {
   const t = HASH_TAB[location.hash] || st.tab;
   if (t !== st.tab) { stopAll(); st.tab = t; renderAll(); }
