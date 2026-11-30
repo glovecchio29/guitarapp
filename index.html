@@ -132,7 +132,7 @@ input[type="text"] { font-family: var(--font-mono); font-size: 16px; padding: 10
   background: linear-gradient(90deg, var(--surface) 70%, transparent); }
 .strnames.right { left: auto; right: 0; margin-left: auto; background: linear-gradient(270deg, var(--surface) 70%, transparent); }
 .strnames span { position: absolute; left: 0; width: 26px; transform: translateY(-50%); text-align: center; font: 700 12px var(--font-mono); color: var(--muted); }
-.board-wrap.vert { overflow-x: hidden; overflow-y: auto; max-height: min(72vh, 640px); overscroll-behavior: contain; }
+.board-wrap.vert { overflow-x: hidden; overflow-y: auto; max-height: min(60vh, 540px); overscroll-behavior: contain; }
 .board-wrap.vert svg { margin: 0 auto; }
 .hint { font-size: 13px; color: var(--muted); margin: 0; max-width: 75ch; }
 .why { font-size: 14px; margin: 0; max-width: 75ch; }
@@ -923,7 +923,14 @@ html[data-ed="fretroot"] [data-only="personale"] { display: none !important; }
 .pp-st .btn { padding: 4px 10px; font-size: 13px; min-height: 0; margin-top: 2px; }
 .pp-ok { cursor: pointer; }
 .pl-prep.pp-done { padding: 10px 16px; }
-.pl-prep.pp-done .pp-list { margin-top: 6px; }
+/* brano pronto: una riga sola di "pastiglie" (accordi ✓, pennate ✓, + voce, + tablatura) invece di un riquadro a griglia */
+.pl-prep.pp-done { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.pl-prep.pp-done .pp-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+.pl-prep.pp-done .pp-list li { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 3px; border: 1px solid var(--line); border-radius: 999px; }
+.pl-prep.pp-done .pp-ico { width: 20px; height: 20px; }
+.pl-prep.pp-done .pp-ok .pp-st, .pl-prep.pp-done li:not(.pp-ok) .pp-name, .pl-prep.pp-done li:not(.pp-ok) .pp-ico { display: none; }
+.pl-prep.pp-done li:not(.pp-ok) { padding: 0; border: 0; }
+.pl-prep.pp-done .pp-st .btn { margin: 0; border-radius: 999px; padding: 4px 12px; }
 details.more { position: relative; }
 details.more > summary { list-style: none; cursor: pointer; }
 details.more > summary::-webkit-details-marker { display: none; }
@@ -1067,7 +1074,8 @@ details.more > summary::-webkit-details-marker { display: none; }
 .vd-seek::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: -6px; border-radius: 50%; background: #f1f3f5; border: 0; box-shadow: 0 1px 3px rgba(0,0,0,.5); }
 .vd-seek::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: #f1f3f5; border: 0; }
 .vd-seek:disabled { opacity: .5; cursor: default; }
-@media (max-width: 760px) { .pl-modes button { font-size: 13px; padding: 9px 1px; } .vd-time { min-width: 0; } }
+@media (max-width: 760px) { .pl-modes { overflow-x: auto; scrollbar-width: none; } .pl-modes button { flex: 1 0 auto; font-size: 14px; padding: 9px 14px; } .vd-time { min-width: 0; }
+  #plChTools { flex-basis: 100%; order: 3; flex-wrap: wrap; } }
 /* ---- Suona e ascolta (versione personale) ---- */
 .smp-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 6px; }
 .smp-row .hint { margin: 0; }
@@ -3368,7 +3376,7 @@ function renderBoard(cfg, wrapId = "boardWrap", svgId = "board") {
   const inPos = cfg.hand ? new Set(cfg.hand.map(n => n.s + ":" + n.f)) : cfg.zones ? new Set(cfg.zones.flatMap(z => z.notes.map(n => n.s + ":" + n.f))) : cfg.pos ? new Set((cfg.shapeOnly ? cfg.pos.notes : bookBox(cfg).notes).map(n => n.s + ":" + n.f)) : null;
   const altPos = cfg.pos && !cfg.shapeOnly ? bookBox(cfg).alt : null;
   const nS = tun.midi.length, labelW = 30, openW = vert ? 46 : 42, x0 = labelW + openW, right = 18;
-  const step = vert ? 64 : 46, natural = x0 + maxF * step + right, wrapW = $(wrapId).clientWidth || 340;
+  const step = vert ? 54 : 46, natural = x0 + maxF * step + right, wrapW = $(wrapId).clientWidth || 340;
   // orizzontale: se lo spazio basta con tasti un po' più stretti, il manico entra tutto senza scorrere (tablet, PC piccoli)
   const fit = !vert && wrapW < natural && wrapW >= x0 + right + maxF * 27;
   const U = vert ? natural : fit ? wrapW : wrapW >= natural ? Math.max(natural, Math.min(880, wrapW)) : natural, L = U - x0 - right;
@@ -7167,6 +7175,18 @@ document.addEventListener("click", e => {
   const sec = b.closest("section"); if (!sec) return;
   const on = !sec.classList.contains("show-help"); sec.classList.toggle("show-help", on); b.setAttribute("aria-expanded", String(on));
 });
+// spiegazioni lunghe fisse (25+ parole): restano chiuse dietro al "?" del loro riquadro, così lo schermo mostra i comandi
+(function helpCollapse() {
+  document.querySelectorAll("main section p.hint:not([id]):not(.help)").forEach(p => {
+    if (p.closest("details") || p.textContent.trim().split(/\s+/).length < 25) return;
+    const sec = p.closest("section"); if (!sec) return;
+    p.classList.add("help");
+    if (sec.querySelector(":scope [data-help]")?.closest("section") === sec) return;
+    const head = sec.querySelector("h2, h3"); if (!head || head.closest("section") !== sec) return;
+    const b = document.createElement("button"); b.type = "button"; b.className = "btn icon help-btn"; b.dataset.help = ""; b.setAttribute("aria-label", "Come funziona"); b.setAttribute("aria-expanded", "false"); b.textContent = "?";
+    if (head.parentElement === sec) { b.classList.add("inline"); head.append(b); } else { b.style.marginLeft = "8px"; head.after(b); }
+  });
+})();
 // ===================== Player: modalità, pannello Controlli, "Prepara il brano" =====================
 // Il Player non è più una colonna di 9 riquadri: in alto le 4 cose da fare con il brano (una alla volta, a tutto spazio),
 // velocità/tonalità/tratti/tracce in un pannello che si apre dal lettore, e una scheda che prepara il brano da sola.
@@ -7230,8 +7250,8 @@ function plPrepRender(force) {
     <ul class="pp-list">
       ${row("chords", chS, "Accordi", `${ch ? ch.segs.filter(x => x.q !== "N").length : 0} cambi`, chS === "run" ? "li sto riconoscendo…" : chS === "todo" ? `<button class="btn" data-ppgo="detect">Riconosci</button>` : "aspetto il brano…")}
       ${row("strum", stS, "Pennate (beta)", "ricavate dal brano", stS === "run" ? "le sto ricavando…" : stS === "todo" ? `<button class="btn" data-ppgo="strum">Ricava</button>` : "dopo gli accordi")}
-      ${!PERSONALE ? "" : row("voice", voS, "Voce del cantante", `${vn} note`, voS === "run" ? "la sto ascoltando…" : `<button class="btn" data-ppgo="voice">Carica la traccia voce</button>`)}
-      ${row("tab", tbS, "Tablatura", gp ? esc(gp.name || "file aperto") : "", `<button class="btn" data-ppgo="tab">Importa (facoltativo)</button>`)}
+      ${!PERSONALE ? "" : row("voice", voS, "Voce del cantante", `${vn} note`, voS === "run" ? "la sto ascoltando…" : `<button class="btn" data-ppgo="voice">${all ? "+ Voce" : "Carica la traccia voce"}</button>`)}
+      ${row("tab", tbS, "Tablatura", gp ? esc(gp.name || "file aperto") : "", `<button class="btn" data-ppgo="tab">${all ? "+ Tablatura" : "Importa (facoltativo)"}</button>`)}
     </ul>
     ${voS !== "ok" && !all ? "" : ""}`;
 }
