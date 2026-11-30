@@ -447,6 +447,9 @@ main { max-width: 1180px; width: 100%; margin: 0 auto; padding: 22px 28px 56px; 
 #plWave.selecting { outline: 2px solid var(--fg); outline-offset: -2px; }
 .wave-clear { position: absolute; top: 8px; right: 8px; z-index: 2; font: 600 13px var(--font-body); color: var(--bg); background: var(--fg); border: 0; border-radius: 999px; padding: 0 14px; height: 34px; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.3); }
 @media (pointer: coarse) { .wave-clear { height: 40px; } }
+.wave-tip { position: absolute; top: 6px; z-index: 3; transform: translateX(-50%); pointer-events: none; display: flex; align-items: baseline; gap: 6px; white-space: nowrap;
+  font: 600 13px var(--font-body); font-variant-numeric: tabular-nums; color: var(--bg); background: var(--fg); border-radius: 999px; padding: 5px 12px; box-shadow: 0 4px 14px rgba(0,0,0,.3); }
+.wave-tip small { font-weight: 500; opacity: .7; }
 #plWave { display: block; width: 100%; height: 120px; cursor: pointer; }
 .transport { display: flex; justify-content: center; align-items: center; gap: 10px; flex-wrap: wrap; }
 .tbtn { min-width: 48px; height: 48px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2); color: var(--fg); font: 700 15px var(--font-mono); cursor: pointer; }
@@ -1193,6 +1196,7 @@ svg .zone-num { font: 700 10px var(--font-mono); fill: var(--fg, #e9ecef); text-
 .zone-panel.pro-off > :not(.board-head):not(.pro-cta) { opacity: .45; }
 .pro-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 10px; margin: 8px 0; }
 .pro-cta .hint { margin: 0; flex: 1 1 200px; }
+.wave-wrap:has(.wave-tip:not([hidden])) .wave-clear { visibility: hidden; }
 </style>
 
 <div class="app">
@@ -1256,7 +1260,7 @@ svg .zone-num { font: 700 10px var(--font-mono); fill: var(--fg, #e9ecef); text-
           <div class="pl-name" id="plName"></div>
           <div class="pl-time"><span id="plCur">0:00</span> / <span id="plDur">0:00</span></div>
         </div>
-        <div class="wave-wrap"><button class="wave-clear" id="plClearAB" type="button" hidden>✕ Togli tratto</button><canvas id="plWave" height="120" aria-label="Forma d'onda: tocca per spostarti, trascina per scegliere un tratto da ripetere"></canvas></div>
+        <div class="wave-wrap"><button class="wave-clear" id="plClearAB" type="button" hidden>✕ Togli tratto</button><div class="wave-tip" id="plWaveTip" hidden aria-live="polite"></div><canvas id="plWave" height="120" aria-label="Forma d'onda: tocca per spostarti, trascina per scegliere un tratto da ripetere"></canvas></div>
         <div class="transport">
           <button class="tbtn" id="plStart" aria-label="Torna all'inizio del tratto"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14"/><path d="M18 6l-9 6 9 6z" fill="currentColor"/></svg></button>
           <button class="tbtn" id="plBack" aria-label="Indietro di 5 secondi">−5s</button>
@@ -4839,7 +4843,7 @@ function plUpdate() {
   const hasAB = PL.A != null && PL.B != null;
   $("plLoop").setAttribute("aria-pressed", String(PL.loop && hasAB)); $("plLoop").disabled = !hasAB;
   plClearBtn();
-  $("plAval").textContent = PL.A != null ? fmtT(PL.A) : "–"; $("plBval").textContent = PL.B != null ? fmtT(PL.B) : "–";
+  $("plAval").textContent = PL.A != null ? fmtT2(PL.A) : "–"; $("plBval").textContent = PL.B != null ? fmtT2(PL.B) : "–";   // al decimo di secondo
   for (const [id, v] of [["plAin", PL.A], ["plBin", PL.B]]) { const el = $(id); if (el && document.activeElement !== el) { const t = v != null ? fmtT2(v) : ""; if (el.value !== t) el.value = t; } }
   $("plSave").disabled = !hasAB;
   $("plRate").value = String(st.plRate); $("plRateVal").textContent = st.plRate + "%";
@@ -4938,7 +4942,14 @@ document.querySelector('[aria-label="Velocità"]').addEventListener("click", e =
 (() => {
   const cv = $("plWave"); let drag = null, holdT = 0, undoT = 0;
   const tAt = e => { const r = cv.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * (PL.audio?.duration || 0); };
-  const clearDrag = () => { clearTimeout(holdT); cv.classList.remove("selecting"); drag = null; };
+  const clearDrag = () => { clearTimeout(holdT); cv.classList.remove("selecting"); drag = null; $("plWaveTip").hidden = true; };
+  // mentre si trascina: inizio, fine e durata del tratto sopra la selezione, aggiornati a ogni movimento
+  const tip = () => {
+    const el = $("plWaveTip"), d = PL.audio?.duration; if (!d || PL.A == null || PL.B == null) return;
+    el.innerHTML = `<b>${fmtT2(PL.A)}</b> – <b>${fmtT2(PL.B)}</b><small>${(PL.B - PL.A).toFixed(1).replace(".", ",")} s</small>`; el.hidden = false;
+    const w = cv.clientWidth, half = el.offsetWidth / 2, mid = (PL.A + PL.B) / 2 / d * w;
+    el.style.left = Math.max(half + 4, Math.min(w - half - 4, mid)) + "px";
+  };
   cv.addEventListener("pointerdown", e => {
     if (!PL.audio?.duration) return;
     const touch = e.pointerType !== "mouse";
@@ -4952,7 +4963,7 @@ document.querySelector('[aria-label="Velocità"]').addEventListener("click", e =
     if (!drag.select) { if (dx > 8 || dy > 8) { clearTimeout(holdT); drag.cancel = true; } return; }   // col dito, prima della pressione lunga: è uno scorrimento
     if (drag.touch) { try { if (!cv.hasPointerCapture(e.pointerId)) cv.setPointerCapture(e.pointerId); } catch (err) {} }
     if (dx > 6) drag.moved = true;
-    if (drag.moved) { const t = tAt(e); PL.A = Math.min(drag.t, t); PL.B = Math.max(drag.t, t); PL.active = -1; plUpdate(); }
+    if (drag.moved) { const t = tAt(e); PL.A = Math.min(drag.t, t); PL.B = Math.max(drag.t, t); PL.active = -1; plUpdate(); tip(); }
   });
   cv.addEventListener("pointerup", e => {
     if (!drag) return;
