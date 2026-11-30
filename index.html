@@ -3,6 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GuitarApp</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 120 120%22%3E%3Crect width=%22120%22 height=%22120%22 rx=%2226%22 fill=%22%231b1e21%22/%3E%3Cpath d=%22M60 6C82 6 96 16 94 34C93 44 86 48 90 56C108 66 110 104 60 114C10 104 12 66 30 56C34 48 27 44 26 34C24 16 38 6 60 6Z%22 fill=%22%23e9e4da%22/%3E%3Ccircle cx=%2260%22 cy=%2250%22 r=%2222%22 fill=%22%23e03131%22/%3E%3Crect x=%2238%22 y=%2286%22 width=%2244%22 height=%2210%22 rx=%223%22 fill=%22%231b1e21%22/%3E%3Cg stroke=%22%231b1e21%22 stroke-width=%223.5%22%3E%3Cline x1=%2249%22 y1=%226%22 x2=%2249%22 y2=%2291%22/%3E%3Cline x1=%2256%22 y1=%226%22 x2=%2256%22 y2=%2291%22/%3E%3Cline x1=%2264%22 y1=%226%22 x2=%2264%22 y2=%2291%22/%3E%3Cline x1=%2271%22 y1=%226%22 x2=%2271%22 y2=%2291%22/%3E%3C/g%3E%3C/svg%3E">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1191,12 +1192,44 @@ svg .zone-num { font: 700 10px var(--font-mono); fill: var(--fg, #e9ecef); text-
 .zone-panel.pro-off > :not(.board-head):not(.pro-cta) { opacity: .45; }
 .pro-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 10px; margin: 8px 0; }
 .pro-cta .hint { margin: 0; flex: 1 1 200px; }
-.wave-wrap:has(</style>
+.brand-mark.logo { background: none; width: 30px; height: 30px; }
+/* ================= Schermata di avvio con il logo ================= */
+.splash { position: fixed; inset: 0; z-index: 1000; display: grid; place-content: center; justify-items: center; gap: 14px; background: #1b1e21; cursor: pointer;
+  animation: sp-out .35s ease 4s forwards; }
+.splash.out { animation: sp-out .35s ease forwards; }
+@keyframes sp-out { to { opacity: 0; visibility: hidden; pointer-events: none; } }
+.sp-logo * { transform-box: fill-box; transform-origin: center; }
+.sp-body { animation: sp-body .5s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes sp-body { from { opacity: 0; transform: scale(.82); } }
+.sp-hole { animation: sp-hole .55s cubic-bezier(.3,1.6,.5,1) .3s both; }
+@keyframes sp-hole { from { transform: scale(0); } }
+.sp-bridge { animation: sp-bridge .4s ease .45s both; }
+@keyframes sp-bridge { from { opacity: 0; transform: translateY(6px); } }
+.sp-str { stroke-dasharray: 86; animation: sp-draw .45s ease-out both, sp-pluck .6s ease-out both; }
+.sp-str:nth-child(1) { animation-delay: .55s, 1.05s; } .sp-str:nth-child(2) { animation-delay: .62s, 1.1s; }
+.sp-str:nth-child(3) { animation-delay: .69s, 1.15s; } .sp-str:nth-child(4) { animation-delay: .76s, 1.2s; }
+@keyframes sp-draw { from { stroke-dashoffset: 86; } to { stroke-dashoffset: 0; } }
+@keyframes sp-pluck { 0% { transform: translateX(0); } 15% { transform: translateX(1.6px); } 30% { transform: translateX(-1.3px); } 45% { transform: translateX(1px); } 60% { transform: translateX(-.6px); } 80% { transform: translateX(.3px); } 100% { transform: translateX(0); } }
+.splash-name { font: 700 22px var(--font-display, var(--font-body)); color: #e9e4da; letter-spacing: .01em; animation: sp-name .45s ease .95s both; }
+@keyframes sp-name { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .sp-logo *, .splash-name { animation: none !important; } }
+</style>
 
+<!-- Schermata di avvio animata: la cassa compare, la buca rossa si accende, le corde scendono e vibrano.
+     Sparisce quando l'app è pronta (parte 37a); da sola dopo 4 s se qualcosa va storto. Un tocco la salta. -->
+<div class="splash" id="splash" aria-hidden="true">
+  <svg class="sp-logo" viewBox="0 0 120 120" width="112" height="112">
+    <path class="sp-body" d="M60 6C82 6 96 16 94 34C93 44 86 48 90 56C108 66 110 104 60 114C10 104 12 66 30 56C34 48 27 44 26 34C24 16 38 6 60 6Z" fill="#e9e4da"/>
+    <circle class="sp-hole" cx="60" cy="50" r="22" fill="#e03131"/>
+    <rect class="sp-bridge" x="38" y="86" width="44" height="10" rx="3" fill="#1b1e21"/>
+    <g stroke="#1b1e21" stroke-width="3.5"><line class="sp-str" x1="49" y1="6" x2="49" y2="91"/><line class="sp-str" x1="56" y1="6" x2="56" y2="91"/><line class="sp-str" x1="64" y1="6" x2="64" y2="91"/><line class="sp-str" x1="71" y1="6" x2="71" y2="91"/></g>
+  </svg>
+  <div class="splash-name">GuitarApp</div>
+</div>
 <div class="app">
   <!-- Menu laterale (computer) -->
   <aside class="sidenav" aria-label="Sezioni">
-    <div class="brand"><span class="brand-mark" aria-hidden="true">♪</span>GuitarApp</div>
+    <div class="brand"><span class="brand-mark logo" aria-hidden="true"><svg viewBox="0 0 120 120" width="30" height="30"><rect width="120" height="120" rx="26" fill="#1b1e21"/><path d="M60 6C82 6 96 16 94 34C93 44 86 48 90 56C108 66 110 104 60 114C10 104 12 66 30 56C34 48 27 44 26 34C24 16 38 6 60 6Z" fill="#e9e4da"/><circle cx="60" cy="50" r="22" fill="#e03131"/><rect x="38" y="86" width="44" height="10" rx="3" fill="#1b1e21"/><g stroke="#1b1e21" stroke-width="3.5"><line x1="49" y1="6" x2="49" y2="91"/><line x1="56" y1="6" x2="56" y2="91"/><line x1="64" y1="6" x2="64" y2="91"/><line x1="71" y1="6" x2="71" y2="91"/></g></svg></span>GuitarApp</div>
     <nav class="navlist" id="sideNav"></nav>
     <button class="navitem settings-btn" data-open-settings>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg>
@@ -9265,6 +9298,17 @@ function foldUi() {
 }
 foldUi();
 document.addEventListener("change", e => { if (e.target.closest("#btPanel, #ascPanel, .bpm-in")) foldUi(); });
+
+// schermata di avvio: resta il tempo dell'animazione, poi sfuma. Un tocco la chiude subito.
+(function splashHide() {
+  const sp = $("splash"); if (!sp) return;
+  const quick = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const go = () => { sp.classList.add("out"); setTimeout(() => sp.remove(), 400); };
+  sp.addEventListener("click", go);
+  // aspetto che l'animazione arrivi in fondo (1,45 s da quando è comparsa), qualunque sia il tempo di caricamento
+  requestAnimationFrame(() => { const an = sp.querySelector(".splash-name").getAnimations?.()[0], t = an ? +an.currentTime || 0 : 1e9;
+    setTimeout(go, quick ? 200 : Math.max(250, 1500 - t)); });
+})();
 // ===================== Sblocco di Fretroot (acquisto una tantum su Google Play) =====================
 // Versione personale: tutto sbloccato. Fretroot gratis: le parti della tabella in PIANO_RELEASE.md restano bloccate
 // finché non c'è l'acquisto "fretroot_completo" (prodotto in-app non consumabile). Nessun server.
