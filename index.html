@@ -1755,7 +1755,6 @@ const LETTERS = ["C","D","E","F","G","A","B"];
 const LETTER_PC = [0,2,4,5,7,9,11];
 const IT = { C:"Do", D:"Re", E:"Mi", F:"Fa", G:"Sol", A:"La", B:"Si" };
 const MAJ = [0,2,4,5,7,9,11];
-const MIN = [0,2,3,5,7,8,10];
 const ROOTS = [["C",0],["C",1],["D",0],["E",-1],["E",0],["F",0],["F",1],["G",0],["A",-1],["A",0],["B",-1],["B",0]];
 
 const SCALES = [
@@ -1889,6 +1888,7 @@ let chordSel = null;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
 const $ = id => document.getElementById(id);
 
+// ===================== Teoria musicale =====================
 // ---- teoria
 function parseDeg(d) {
   const m = d.match(/^([b#]*)(\d+)$/);
@@ -2004,6 +2004,7 @@ function chordsOf(notes, type) {
   });
 }
 
+// ===================== Progressione e scelta del modo =====================
 // ---- progressione: lettura degli accordi e scelta del modo
 function parseChord(tok) {
   const orig = tok;
@@ -2091,6 +2092,7 @@ function detectKey(chords) {
   return best;
 }
 
+// ===================== Suoni sintetizzati =====================
 // ---- audio: chitarra pizzicata (Karplus-Strong), generata nel browser
 let actx = null; const cache = new Map();
 function ac() {
@@ -2160,6 +2162,7 @@ function playSequence(seq, who, keys = null) {
     if (i === seq.length - 1) setTimeout(() => { if (tok === playToken) { playing = null; updatePlayButtons(); } }, step);
   }, i * step));
 }
+// ===================== Base ritmica =====================
 // =====================================================================
 // Backing track: batteria, basso, accordi e melodia sintetizzati nel browser.
 // Griglia a sedicesimi; ogni pattern di batteria è una battuta da 16 passi.
@@ -2439,6 +2442,7 @@ function btStep(t) {
   adv();
 }
 
+// ===================== Manico: contesto e disegno =====================
 // ---- contesto del manico per la scheda attiva
 let current = { positions: [], chords: [], analysis: [] };
 function nearestPosition(positions, zone) {
@@ -2572,8 +2576,8 @@ function bookBox(cfg) {
   const p = cfg.pos; if (!p) return null;
   if (p._book) return p._book;
   const tun = tuningObj().midi, nS = tun.length, pcs = new Set(cfg.notes.map(n => n.pc));
-  const fr = p.notes.map(n => n.f).filter(f => f > 0), hasOpen = p.notes.some(n => n.f === 0);
-  const lo = fr.length ? Math.min(...fr) : 1, hi = fr.length ? Math.max(...fr) : 1;
+  const fr = p.notes.map(n => n.f).filter(f => f > 0);
+  const lo = fr.length ? Math.min(...fr) : 1;
   // sempre 6 tasti: 1 grigio, i 4 centrali con più note della posizione, 1 grigio
   let c = Math.max(1, lo), bestS = -Infinity;
   for (const cand of [lo, lo - 1, lo + 1, lo + 2]) {
@@ -3828,7 +3832,7 @@ function earRender(force) {
       if (ES.done) { if (id === q.ans) cls = " right"; else if (id === ES.picked) cls = " wrong"; }
       return `<button class="ear-ans${cls}" data-ans="${id}"${ES.done ? " disabled" : ""}>${lbl}</button>`; }).join("");
     const ok = ES.picked === q.ans;
-    const fb = !ES.done ? "" : `<div class="ear-fb ${ok ? "ok" : "ko"}"><b>${ok ? "Giusto!" : "Era: " + (all.find(a => a[0] === q.ans) || [, ""])[1]}</b>
+    const fb = !ES.done ? "" : `<div class="ear-fb ${ok ? "ok" : "ko"}"><b>${ok ? "Giusto!" : "Era: " + (all.find(a => a[0] === q.ans) || ["", ""])[1]}</b>
         ${!ok && q.playAlt ? `<div class="grp"><button class="btn" data-act="hear-right">▶ Senti la risposta giusta</button><button class="btn" data-act="hear-mine">▶ Senti la tua</button></div>` : ""}</div>
       <div class="ear-4">
         <div><span class="label">Pensa</span><p>${q.think}</p></div>
@@ -5073,8 +5077,8 @@ function tbRender() {
   $("tbBar").hidden = !has; $("tbView").hidden = !has; $("tbHint").hidden = has; tbPdfApply();
   if (!has) { $("tbStatus").textContent = ""; return; }
   const sc = g.score, tempo = Math.round(sc.tempo || 0);
-  $("tbInfo").innerHTML = `<b>${sc.title || g.name.replace(/\.[^.]+$/, "")}</b>${sc.artist ? " · " + sc.artist : ""}${tempo ? ` · ${tempo} BPM` : ""} · ${sc.masterBars.length} battute`;
-  $("tbTrack").innerHTML = g.tracks.map(i => `<option value="${i}">${sc.tracks[i].name || "Traccia " + (i + 1)}</option>`).join("");
+  $("tbInfo").innerHTML = `<b>${esc(sc.title || g.name.replace(/\.[^.]+$/, ""))}</b>${sc.artist ? " · " + esc(sc.artist) : ""}${tempo ? ` · ${tempo} BPM` : ""} · ${sc.masterBars.length} battute`;
+  $("tbTrack").innerHTML = g.tracks.map(i => `<option value="${i}">${esc(sc.tracks[i].name || "Traccia " + (i + 1))}</option>`).join("");
   $("tbTrack").value = String(g.track);
   $("tbOff").textContent = ((g.offMs || 0) / 1000).toFixed(2).replace(".", ",") + " s";
   const ch = tbChordSeq();
@@ -5240,7 +5244,7 @@ async function tbSync() {
     for (let t = 0; t < dur; t += step) { const sg = C.segs[plChordIdx(t)]; B.push(sg && sg.q !== "N" ? sg : null); }
     const n = A.length, m = B.length, cost = (a, b) => !a || !b ? 0.45 : a.pc === b.pc && a.q === b.q ? 0 : a.pc === b.pc ? 0.35 : 1;
     // tempo previsto: il file scalato sulla durata del brano. Fino a 5 s di scarto è libero, oltre costa sempre di più
-    const ratio = m / n, D = new Float32Array((n + 1) * (m + 1)).fill(Infinity), dir = new Uint8Array((n + 1) * (m + 1)), W = m + 1;
+    const D = new Float32Array((n + 1) * (m + 1)).fill(Infinity), dir = new Uint8Array((n + 1) * (m + 1)), W = m + 1;
     D[0] = 0;
     for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++) {
       const dev = Math.abs((j - 1) * step - A[i - 1].exp), c = cost(A[i - 1].lab, B[j - 1]) + 0.06 * Math.max(0, dev - 5);
@@ -5616,7 +5620,7 @@ function pdfLoad() {
       // il tempo in chiave è disegnato come simbolo: lo ricavo dal contenuto. Se il ritmo letto dà esattamente
       // 2, 3 o 6 quarti senza spazi vuoti, la battuta (e le seguenti) è in 2/4, 3/4 o 6/4
       if (ok && cols.every(c => c.byStem) && sum !== len16 && [8, 12, 16, 24].includes(sum)) {
-        const lg = cols[0].cx - a - st.sp * 2.5, gaps = cols.map((c, k) => (cols[k + 1]?.cx ?? e) - c.cx);
+        const lg = cols[0].cx - a - st.sp * 2.5;
         // solo se non ci sono note che potrebbero essere sia semiminime sia minime (stesso gambo nella tab)
         const ambiguous = cols.some(c => c.d === 4);
         if (lg <= st.sp * 2 && !ambiguous) { mtr = { num: sum / 4, den: 4 }; len16 = sum; }
@@ -5926,18 +5930,6 @@ function tbFixMarks() {
   }
 }
 
-function tbAnchorAt(barIdx) {
-  const g = PL.gp, now = PL.audio.currentTime * 1000 - (g.offMs || 0);
-  // tra le volte in cui la battuta si suona (ripetizioni) scelgo quella più vicina al punto in cui sei
-  const cand = (g.sync || []).map((x, k) => ({ k, x })).filter(o => o.x.bar === barIdx);
-  if (!cand.length) return;
-  const best = cand.reduce((a, b) => Math.abs(b.x.ms - now) < Math.abs(a.x.ms - now) ? b : a);
-  g.anchors = (g.anchors || []).filter(a => a.k !== best.k).concat({ k: best.k, ms: Math.max(0, now) }).sort((a, b) => a.k - b.k);
-  try { localStorage.setItem(PL.key + ":gpanc", JSON.stringify(g.anchors)); } catch (e) {}
-  $("tbStatus").textContent = `Battuta ${barIdx + 1} agganciata a ${fmtT2(now / 1000)}. Riallineo il resto…`;
-  tbFixUi();
-  tbSync().then(() => { $("tbStatus").textContent = `Battuta ${barIdx + 1} agganciata a ${fmtT2(now / 1000)}.`; });
-}
 $("tbAuto").addEventListener("change", e => { st.tbAuto = e.target.checked; save(); PL.tbManualUntil = 0; tbFollow(); });
 // rotella, dito o barra di scorrimento sul riquadro: lo scorrimento automatico si sospende per 4 secondi
 ["wheel", "touchstart", "pointerdown"].forEach(ev => $("tbView").addEventListener(ev, e => { if (ev !== "pointerdown" || e.target === $("tbView")) PL.tbManualUntil = performance.now() + 4000; }, { passive: true }));
@@ -6677,8 +6669,11 @@ $("voToTracks").addEventListener("click", () => { plSheetOpen(true); setTimeout(
 // L'ultima traccia di ogni modalità ("Altro", "Base") non si ricostruisce: è il brano originale meno le altre
 // (le maschere sommano esattamente a 1, quindi il risultato è lo stesso) e si risparmia una FFT inversa per frame.
 const SEP_MODES = {
-  four: { dir: "spleeter4", label: "4 tracce", stems: [["vocals", "Voce"], ["drums", "Batteria"], ["bass", "Basso"], ["other", "Altro"]], mb: 79 },
-  two: { dir: "spleeter2", label: "Voce e base", stems: [["vocals", "Voce"], ["accompaniment", "Base"]], mb: 39 },
+  four: { dir: "spleeter4", label: "4 tracce", stems: [["vocals", "Voce"], ["drums", "Batteria"], ["bass", "Basso"], ["other", "Altro"]], mb: 79,
+    sha: { vocals: "db47148ab1c52709ce694893f532c91abfe3edc4d46238939570e036a22878ca", drums: "7ae4002e5633634674f74dc3356d5875b0da894d59ce0f60e844bb8f9cb8aa92",
+      bass: "ba4c4949a27222492cca49859901a873b4b71461dc48c7c5a51f93d31eb11f55", other: "3cc59116cb7195946ab9596d8ca25984d09c0f8a70db8cf85d063132f97bc61d" } },
+  two: { dir: "spleeter2", label: "Voce e base", stems: [["vocals", "Voce"], ["accompaniment", "Base"]], mb: 39,
+    sha: { vocals: "24cef84aedcd1fe87c0b743ef3370ad34dc1fabf6c9014d6128a75a538c7b668", accompaniment: "d14cea55793cc531a5875f5f4da08207d1c5ab9292e8e0099a104eecb014fcc0" } },
 };
 const SEP_ORT = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/";
 const SEP_MODELS = new URL("modelli/", location.href).href;
@@ -6740,17 +6735,21 @@ function wavBlob(chunks, n, sr) {
   v.setUint32(24, sr, true); v.setUint32(28, sr * 4, true); v.setUint16(32, 4, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * 4, true);
   return new Blob([h, ...chunks], { type: "audio/wav" });
 }
-async function loadModel(base, s, onp) {
+// impronta SHA-256: un modello manomesso o scaricato male non viene usato (e se era in cache, si riscarica)
+async function sha256hex(buf) { const h = new Uint8Array(await crypto.subtle.digest("SHA-256", buf)); let s = ""; for (const b of h) s += b.toString(16).padStart(2, "0"); return s; }
+async function loadModel(base, s, onp, want) {
   const url = base + s + ".fp16.onnx";
   let cache = null; try { cache = await caches.open("fretroot-modelli-v1"); } catch (e) {}
   let r = cache && await cache.match(url);
+  if (r && want) { const b = new Uint8Array(await r.clone().arrayBuffer()); if (await sha256hex(b) !== want) { try { await cache.delete(url); } catch (e) {} r = null; } }
   if (!r) {
     const res = await fetch(url); if (!res.ok) throw new Error("modello " + s + " non scaricato (" + res.status + ")");
     const tot = +res.headers.get("content-length") || 19700000, rd = res.body.getReader(), parts = []; let got = 0;
     for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; onp(got / tot); }
-    const blob = new Blob(parts);
+    const blob = new Blob(parts), bytes = new Uint8Array(await blob.arrayBuffer());
+    if (want && await sha256hex(bytes) !== want) throw new Error("modello " + s + " non valido (impronta diversa): riprova");
     if (cache) try { await cache.put(url, new Response(blob)); } catch (e) {}
-    return new Uint8Array(await blob.arrayBuffer());
+    return bytes;
   }
   onp(1); return new Uint8Array(await r.arrayBuffer());
 }
@@ -6760,7 +6759,7 @@ onmessage = async e => {
     importScripts(m.ortBase + "ort.webgpu.min.js");
     ort.env.wasm.wasmPaths = m.ortBase; ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1;
     const bufs = {};
-    for (let k = 0; k < NS; k++) bufs[STEMS[k]] = await loadModel(m.models, STEMS[k], p => postMessage({ type: "progress", phase: "models", p: (k + p) / NS }));
+    for (let k = 0; k < NS; k++) bufs[STEMS[k]] = await loadModel(m.models, STEMS[k], p => postMessage({ type: "progress", phase: "models", p: (k + p) / NS }), m.sha?.[STEMS[k]]);
     postMessage({ type: "progress", phase: "prepare", p: 0 });
     let ep = "wasm", sess = {};
     const L = m.L, R = m.R, n = L.length, sr = 44100, nfr = Math.ceil((PAD + n) / HOP);
@@ -7033,7 +7032,7 @@ async function sepStart() {
         $("sepMsg").textContent = "Separazione non riuscita: " + m.msg; sepUi();
       }
     };
-    w.postMessage({ L, R, stems: md.stems.map(x => x[0]), ortBase: SEP_ORT, models: SEP_MODELS + md.dir + "/", noGpu: !!window.__sepNoGpu, wav: !!window.__sepWav, fakeBad: !!window.__sepFakeBad }, [L.buffer, R.buffer]);
+    w.postMessage({ L, R, stems: md.stems.map(x => x[0]), ortBase: SEP_ORT, models: SEP_MODELS + md.dir + "/", sha: md.sha, noGpu: !!window.__sepNoGpu, wav: !!window.__sepWav, fakeBad: !!window.__sepFakeBad }, [L.buffer, R.buffer]);
   } catch (err) { SEP.busy = false; $("sepMsg").textContent = "Non riesco a leggere il brano: " + err.message; sepUi(); }
 }
 sepUi();
@@ -7420,6 +7419,7 @@ function plKeyRootSp() {
 function plRoot(pc) { const kr = plKeyRootSp(); return kr ? spell(kr.li, kr.pc, SEMI_DEG[mod12(pc - kr.pc)]) : pcRoot(pc); }
 const crName = s => s.q === "N" ? "–" : noteName(plRoot(shPc(s.pc))) + QUAL[s.q].show;
 
+// ===================== Cambio di tonalità =====================
 // ---- cambio di tonalità: Signalsmith Stretch (MIT) in modalità "ingresso dal vivo"
 // L'audio del player passa per il nodo solo se la trasposizione è diversa da 0; la velocità resta al player.
 const SS_URL = "https://cdn.jsdelivr.net/npm/signalsmith-stretch@1.3.2/SignalsmithStretch.mjs";
@@ -8071,6 +8071,7 @@ $("modeBoxes").addEventListener("click", e => {
   const seq = [...new Set([...card.querySelectorAll(".n")].map(g => +g.dataset.midi))].sort((a, b) => a - b);
   playSequence(upDown(seq), "mode");
 });
+// ===================== Scheda Accordi =====================
 // ---- scheda Accordi
 $("chBody").addEventListener("click", e => {
   const cell = e.target.closest(".cell");
@@ -8140,6 +8141,7 @@ function chordAction(act) {
     st.chBass = (c.tag === "inv" || c.tag === "slash") ? bass : -1; st.chView = "all"; st.chLib = "all"; renderAll(); window.scrollTo(0, 0);
   }
 }
+// ===================== Scheda Tonalità =====================
 // ---- scheda Tonalità
 $("cof").addEventListener("click", e => {
   const p = e.target.closest(".sec"); if (!p) return;
@@ -8261,6 +8263,7 @@ $("chords").addEventListener("click", e => {
   if (chordSel != null) strum(current.chords[i].pcs, 0.32);
 });
 
+// ===================== Suoni campionati della base =====================
 // =====================================================================
 // SOLO VERSIONE PERSONALE: suoni campionati della base, ascolto della chitarra, esercizi e playalong.
 // Ascolto e suoni vengono dall'app Matribox (stesso riconoscimento YIN e stessa calibrazione del ritardo).
@@ -8321,6 +8324,7 @@ if (PERSONALE) {
   $("realSnd").addEventListener("change", e => { st.realSnd = e.target.checked; save(); smpMsg(); if (smpOn() && SMP.state === "idle" && playing === "main") smpLoad(); });
 }
 
+// ===================== Suona e ascolta: ascolto della chitarra =====================
 // ---- ascolto della chitarra: cattura (AudioWorklet), YIN a metà frequenza, nota solo con un attacco ----
 var DRILL_OV = null;                                     // Pratica → Suona: modo, tonica e box imposti dall'esercizio
 var ASC = { on: false, ctx: null, node: null, src: null, stream: null, wl: false, sr: 48000, ring: new Float32Array(4096), ringN: 0,
@@ -8468,11 +8472,12 @@ function ascHistPush(midi, kind) {
   el.append(sp); while (el.children.length > 16) el.firstChild.remove();
 }
 
+// ===================== Suona e ascolta: esercizi =====================
 // ---- esercizi ----
 const ASC_EX = {
   prog: [["free", "Improvvisa sulla base"], ["change", "Nota dell'accordo a ogni cambio"], ["char", "Nota caratteristica del modo"], ["arp", "Solo arpeggi"]],
   player: [["free", "Improvvisa sul brano"], ["tones", "Solo note dell'accordo"]],
-  drill: [["find", "Trova la nota"], ["scale", "Suona la scala nel box"], ["modebox", "Modi: suona il modo nel box"], ["char", "Modi: nota caratteristica"],
+  drill: [["find", "Trova la nota"], ["scale", "Suona la scala nel box"], ["modebox", "Modi: suona il modo nel box"], ["modechar", "Modi: nota caratteristica"],
     ["degree", "Modi: suona il grado"], ["notes", "Teoria: tutte le note del modo"], ["chordnotes", "Teoria: note dell'accordo"], ["zonepath", "Zone: percorso a tappe"]],
 };
 const ASC_GOAL = {
@@ -8482,7 +8487,7 @@ const ASC_GOAL = {
   arp: "Suona solo le note dell'accordo in corso (metti il manico su \"Arpeggio\" per vederle).",
   tones: "Segui il brano suonando solo le note dell'accordo in corso: le trovi sul manico di \"Cosa suonare\".",
   modebox: "Ti propongo un modo, una tonica e un box: suonalo salendo e scendendo. Finito il giro passo a un altro modo.",
-  char: "Ti nomino un modo: suona la sua nota caratteristica, quella che lo distingue dagli altri modi. Dopo la risposta il manico mostra il modo intero.",
+  modechar: "Ti nomino un modo: suona la sua nota caratteristica, quella che lo distingue dagli altri modi. Dopo la risposta il manico mostra il modo intero.",
   degree: "Ti chiedo un grado di un modo (per esempio la ♭3 di Re dorico): trova la nota e suonala.",
   notes: "Suona tutte le note del modo, in qualsiasi ordine e ottava. Le note fuori dal modo contano come errori.",
   zonepath: "Le tue zone (Scale → Manico) diventano tappe: A, poi A+B con lo slide, poi B, B+C… Suona ogni tappa a tempo col metronomo, una nota per colpo: se è pulita (nessun errore, ritmo regolare) il tempo sale e passi alla tappa dopo; alla fine si ripassano le tappe più deboli.",
@@ -8580,7 +8585,7 @@ function ascNewTask() {
     }, 0);
     ascRender(); return;
   }
-  if (["modebox", "char", "degree", "notes", "chordnotes"].includes(ex)) {
+  if (["modebox", "modechar", "degree", "notes", "chordnotes"].includes(ex)) {
     const tun = tuningObj(), maxF = +st.frets;
     if (ex === "chordnotes") {
       const rootI = drPickRoot(), r = rootFrom(rootI), [q, sc] = DR_CHORDS[drRand(DR_CHORDS.length)];
@@ -8599,7 +8604,7 @@ function ascNewTask() {
       } else {
         DRILL_OV = { scale: id, root: rootI, pos: 0 };
         wrap.classList.add("asc-hide");
-        if (ex === "char") {
+        if (ex === "modechar") {
           const n = spell(r.li, r.pc, cd);
           AX.task = { kind: "one", pc: n.pc, name: noteName(n), html: `Suona la nota caratteristica di <b>${title}</b>`, answer: `la ${degLabel(cd)}: ${drNm(n)}` };
         } else if (ex === "degree") {
@@ -8657,7 +8662,7 @@ function ascHeldDrill(n) {
     } else { AX.wrong++; AX.streak = 0; AX.heard = { name: noteName(pcRoot(pc)), full: ascNm(n.midi), at: performance.now() }; ascHit("boardWrap", n.midi, "out"); ascHistPush(n.midi, "out"); ascRender(); setTimeout(ascRender, 2600); }
     return;
   }
-  const T = AX.task, ex = ascEx();
+  const T = AX.task;
   if (T && (T.kind === "one" || T.kind === "set")) {
     if (AX.solved) return;
     const wrongNote = () => { AX.wrong++; AX.streak = 0; AX.heard = { name: noteName(pcRoot(pc)), full: ascNm(n.midi), at: performance.now() }; ascHit("boardWrap", n.midi, "out"); ascHistPush(n.midi, "out"); setTimeout(ascRender, 2600); };
@@ -8674,7 +8679,7 @@ function ascHeldDrill(n) {
   AX.wrong++; ascHit("boardWrap", n.midi, "out"); ascHistPush(n.midi, "out"); ascRender();
 }
 function ascNoteDrill(n) {
-  const ex = ascEx(), pc = mod12(n.midi);
+  const ex = ascEx();
   if (!["scale", "modebox", "zonepath"].includes(ex)) return;        // le altre domande le decide la nota tenuta (ascHeldDrill)
   const want = AX.seq?.[AX.seqI]; if (want == null) return;
   if (n.midi === want) {
@@ -8792,6 +8797,7 @@ async function ascCalibrate() {
   ascRender();
 }
 
+// ===================== Suona e ascolta: pannello =====================
 // ---- pannello unico "Suona e ascolta": si sposta nella pagina giusta (Progressione, Pratica → Suona, Player) ----
 function ascPanelBuild() {
   const sec = document.createElement("section");
@@ -8830,7 +8836,7 @@ function ascPlace() {
     $("ascCal").addEventListener("click", ascCalibrate);
     $("ascZpBpm").addEventListener("change", e => { st.zpBpm = Math.max(40, Math.min(200, Math.round(+e.target.value || 60))); save(); if (ASC.on && ascEx() === "zonepath") zpMetro(true); ascRender(); });
     $("ascFam").innerHTML = DR_FAMS.map(([v, n]) => `<option value="${v}">${n}</option>`).join("");
-    $("ascFam").addEventListener("change", e => { st.drillFam = e.target.value; save(); AX.lastMode = null; if (ASC.on && ["modebox", "char", "degree", "notes"].includes(ascEx())) ascNewTask(); });
+    $("ascFam").addEventListener("change", e => { st.drillFam = e.target.value; save(); AX.lastMode = null; if (ASC.on && ["modebox", "modechar", "degree", "notes"].includes(ascEx())) ascNewTask(); });
     $("ascLevel").addEventListener("change", e => { st.drillLevel = e.target.value; save(); if (ASC.on && ascEx() === "modebox") $("boardWrap").classList.toggle("asc-hide", st.drillLevel === "roots"), $("boardWrap").classList.toggle("show-roots", st.drillLevel === "roots"); });
     if (MIC_OK && navigator.mediaDevices?.enumerateDevices) ascDevices().catch(() => {});
   }
@@ -8861,9 +8867,9 @@ function ascRender() {
   if (ASC.ctx === "drill") {
     $("ascLevelF").hidden = ex !== "modebox"; $("ascLevel").value = st.drillLevel === "roots" ? "roots" : "box";
     $("ascZpF").hidden = ex !== "zonepath"; if (document.activeElement !== $("ascZpBpm")) $("ascZpBpm").value = st.zpBpm || 60;
-    $("ascFamF").hidden = !["modebox", "char", "degree", "notes"].includes(ex); $("ascFam").value = st.drillFam || "maj";
+    $("ascFamF").hidden = !["modebox", "modechar", "degree", "notes"].includes(ex); $("ascFam").value = st.drillFam || "maj";
     const T = AX.task;
-    if (T && (T.kind === "one" || T.kind === "set") && ["char", "degree", "notes", "chordnotes"].includes(ex)) {
+    if (T && (T.kind === "one" || T.kind === "set") && ["modechar", "degree", "notes", "chordnotes"].includes(ex)) {
       task.hidden = !ASC.on;
       const heard = AX.heard && performance.now() - AX.heard.at < 2500 && !AX.solved ? `<br><span class="hint">Ho sentito ${AX.heard.name}: ${T.kind === "one" ? "non è quella" : "non fa parte"}. Riprova.</span>` : "";
       const prog = T.kind === "set" ? `<br><span class="hint">Trovate ${T.found.size} di ${T.pcs.length}${T.found.size ? ": " + T.pcs.map((pc, k) => T.found.has(pc) ? T.names[k] : null).filter(Boolean).join(" ") : ""}</span>` : "";
@@ -8988,7 +8994,7 @@ function zonesPath(zs) {
       zi++;
       byS(zs[zi], s).filter(n => n.f >= sl.fb).forEach((n, k) => path.push(k === 0 ? { ...n, slideFrom: sl.fa } : { ...n }));
       // se ci sono più slide sulla stessa corda, continuo sulla stessa corda
-      while (slides[zi] && slides[zi].s === s) { const s2 = slides[zi]; const last = path[path.length - 1]; zi++; byS(zs[zi], s).filter(n => n.f >= s2.fb).forEach((n, k) => path.push(k === 0 ? { ...n, slideFrom: s2.fa } : { ...n })); }
+      while (slides[zi] && slides[zi].s === s) { const s2 = slides[zi]; zi++; byS(zs[zi], s).filter(n => n.f >= s2.fb).forEach((n, k) => path.push(k === 0 ? { ...n, slideFrom: s2.fa } : { ...n })); }
     } else byS(z, s).forEach(n => path.push({ ...n }));
   }
   return path;
@@ -9223,8 +9229,10 @@ $("zonePlay").addEventListener("click", () => {
 
 // ===================== Sblocco di Fretroot (acquisto una tantum su Google Play) =====================
 // Versione personale: tutto sbloccato. Fretroot gratis: le parti della tabella in PIANO_RELEASE.md restano bloccate
-// finché non c'è l'acquisto "fretroot_completo" (prodotto in-app non consumabile). Nessun server: lo stato viene da
-// Google Play (getPurchases) e resta salvato sul telefono per l'uso senza connessione.
+// finché non c'è l'acquisto "fretroot_completo" (prodotto in-app non consumabile). Nessun server.
+// Nell'app Android lo stato viene SOLO dal modulo nativo FretrootGuard (android/.../FretrootGuard.java): verifica la firma
+// di Google sull'acquisto e il certificato dell'app; st.pro salvato nella pagina lì non conta (si potrebbe modificare).
+// Nella versione web (anteprima) vale st.pro, che si cambia solo con ?prova.
 var PRO_ID = "fretroot_completo";
 var PRO_MODES = { tab: "tab", strum: "pennate", video: "video" };
 const PRO_WHY = {
@@ -9241,8 +9249,10 @@ const PRO_WHY = {
   zone: "Zone, slide e percorsi sul manico sono nella versione completa.",
   info: "",
 };
-var PRO = { price: "12,99 €", plugin: null, ready: false, busy: false };
-function isPro() { return PERSONALE || !!st.pro; }
+var PRO = { price: "12,99 €", plugin: null, guard: null, ok: false, busy: false, app: proInApp() };
+function proInApp() { return !!window.Capacitor?.isNativePlatform?.(); }
+// isPro() si usa anche prima che questa parte venga eseguita (PRO ancora undefined): allora nell'app vale "non sbloccato"
+function isPro() { return PERSONALE || (proInApp() ? !!PRO?.ok : !!st.pro); }
 function needPro(why) { if (isPro()) return true; proSheet(true, why); return false; }
 function proSheet(open, why) {
   let sh = $("proSheet");
@@ -9287,9 +9297,13 @@ function proSheetUi() {
   $("proBuy").disabled = PRO.busy || (!store && !PRO_TEST); $("proRestore").disabled = PRO.busy || !store;
   if (!store && !pro) $("proMsg").textContent = PRO_TEST ? "Prova: l'acquisto è simulato, nessun pagamento." : "L'acquisto si fa dall'app Fretroot per Android.";
 }
-var PRO_TEST = /[?&]prova(&|$)/.test(location.search);
+var PRO_TEST = !PRO.app && /[?&]prova(&|$)/.test(location.search);
 async function proInit() {
   if (PERSONALE) return;
+  if (PRO.app) {
+    PRO.guard = window.Capacitor?.Plugins?.FretrootGuard || null;
+    if (PRO.guard) { try { proGuardResult(await PRO.guard.cached()); } catch (e) {} }   // subito, senza aspettare Google Play
+  }
   const P = window.Capacitor?.Plugins?.NativePurchases; if (!P) { proApplyUi(); return; }
   try { const r = await P.isBillingSupported(); if (!r?.isBillingSupported) { proApplyUi(); return; } } catch (e) { proApplyUi(); return; }
   PRO.plugin = P;
@@ -9302,11 +9316,11 @@ async function proCheck(fromUser, restore) {
   PRO.busy = true; proSheetUi();
   try {
     if (restore) { try { await PRO.plugin.restorePurchases(); } catch (e) {} }
-    const r = await PRO.plugin.getPurchases({ productType: "inapp" }), list = r?.purchases || [];
-    const mine = list.filter(x => x.productIdentifier === PRO_ID), ok = mine.some(x => x.purchaseState == null || String(x.purchaseState) === "1");
-    const pending = !ok && mine.some(x => String(x.purchaseState) === "2");
-    proSet(ok);
-    if (fromUser && $("proMsg")) $("proMsg").textContent = ok ? "Acquisto trovato: Fretroot è sbloccato." : pending ? "Il pagamento è in attesa: lo sblocco arriva appena Google Play lo conferma." : "Nessun acquisto trovato con questo account Google.";
+    if (!PRO.guard) throw new Error("guard");               // senza il modulo nativo non si sblocca niente
+    const r = await PRO.guard.verify(), ok = proGuardResult(r);
+    if (fromUser && $("proMsg")) $("proMsg").textContent = r.tampered ? "Questa copia dell'app è stata modificata: scaricala da Google Play."
+      : ok ? "Acquisto trovato: Fretroot è sbloccato." : r.pending ? "Il pagamento è in attesa: lo sblocco arriva appena Google Play lo conferma."
+      : r.offline ? "Google Play non risponde: riprova con la connessione attiva." : "Nessun acquisto trovato con questo account Google.";
   } catch (e) { if (fromUser && $("proMsg")) $("proMsg").textContent = "Non riesco a controllare gli acquisti: riprova con la connessione attiva."; }
   PRO.busy = false; proSheetUi();
 }
@@ -9323,9 +9337,16 @@ async function proBuy() {
     proSheetUi();
   }
 }
+// risposta del modulo nativo: { pro, pending, offline, tampered, keyMissing }
+function proGuardResult(r) {
+  const ok = !!r?.pro && !r.tampered;
+  if (r?.keyMissing) console.warn("Fretroot: manca PLAY_KEY in android/chiavi.properties, gli acquisti non si possono verificare.");
+  proSet(ok); return ok;
+}
 function proSet(ok) {
-  ok = !!ok; if (!!st.pro === ok) { proApplyUi(); return; }
-  st.pro = ok; save();
+  ok = !!ok; const was = isPro();
+  PRO.ok = ok; if (!PRO.app && !!st.pro !== ok) { st.pro = ok; save(); }
+  if (was === isPro()) { proApplyUi(); return; }
   if (ok) {                                              // sblocco: torna il brano intero degli accordi, si riaprono le parti bloccate
     if (PL.chordsFull) { PL.chords = plChordsForSave(); PL.chordsFull = null; plChordsRender(); plDraw(); plPrepRender(true); }
   } else plChordsGate();
@@ -9341,7 +9362,7 @@ function plChordsGate() {
 function plChordsForSave() {
   if (!PL.chords?.locked || !PL.chordsFull) return PL.chords;
   const head = PL.chords.segs.filter(x => !x.locked && x.t < 60), tail = PL.chordsFull.segs.filter(x => x.t >= 60);
-  const { locked, ...rest } = PL.chords;
+  const { locked: _locked, ...rest } = PL.chords;
   return { ...PL.chordsFull, ...rest, segs: [...head, ...tail] };
 }
 // segni "completo" sulle parti bloccate e riga nelle impostazioni
