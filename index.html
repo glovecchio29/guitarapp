@@ -6734,9 +6734,11 @@ onmessage = async e => {
     let ep = "wasm", sess = {};
     const L = m.L, R = m.R, n = L.length, sr = 44100, nfr = Math.ceil((PAD + n) / HOP);
     const x = new Float32Array(2 * T * F), tensor = () => new ort.Tensor("float32", x, [2, 1, T, F]);
+    let gpuInfo = "", gpuFail = "";
     if (navigator.gpu && !m.noGpu) {
+      try { const ad = await navigator.gpu.requestAdapter(); if (ad) { const i = ad.info || {}; gpuInfo = [i.vendor, i.architecture, i.description].filter(Boolean).join(" ") + (ad.features?.has("shader-f16") ? " · f16" : " · senza f16"); } } catch (err) {}
       try { for (const s of STEMS) sess[s] = await ort.InferenceSession.create(bufs[s], { executionProviders: ["webgpu"] }); await sess.vocals.run({ x: tensor() }); ep = "webgpu"; }
-      catch (err) { sess = {}; }
+      catch (err) { sess = {}; gpuFail = "non si avvia (" + String(err && err.message || err).slice(0, 80) + ")"; }
     }
     if (ep !== "webgpu") for (const s of STEMS) sess[s] = await ort.InferenceSession.create(bufs[s], { executionProviders: ["wasm"] });
     postMessage({ type: "progress", phase: "sep", p: 0, ep });
@@ -6778,12 +6780,37 @@ onmessage = async e => {
         }
       }
     };
+    // somma delle stime contro la somma dell'ingresso: se le tracce sono vuote, non numeri o identiche il calcolo è sbagliato
+    const checkBlock = (E, x, nf) => {
+      let sx = 0, se = 0, nan = 0, diff = 0;
+      for (let c = 0; c < 2; c++) for (let f = 0; f < nf; f++) { const o = c * T * F + f * F; for (let k = 0; k < F; k += 4) {
+        const i = o + k, a = E[0][i], b = E[1][i], c2 = E[2][i], d = E[3][i]; sx += x[i];
+        if (!(isFinite(a) && isFinite(b) && isFinite(c2) && isFinite(d))) { nan++; continue; }
+        se += Math.abs(a) + Math.abs(b) + Math.abs(c2) + Math.abs(d); diff += Math.abs(a - b) + Math.abs(b - c2) + Math.abs(c2 - d);
+      } }
+      if (sx < 1e-3) return "";                               // blocco di silenzio: niente da controllare
+      if (nan) return nan + " valori non numerici";
+      if (se < 0.05 * sx) return "stime quasi a zero (" + (se / sx * 100).toFixed(1) + "% dell'ingresso)";
+      if (diff < 1e-3 * se) return "stime identiche per le 4 tracce";
+      return "";
+    };
     const infer = async bf => { const E = []; for (const s of STEMS) E.push((await sess[s].run({ x: new ort.Tensor("float32", bf.x, [2, 1, T, F]) })).y.data); return E; };
     prep(0, bufA[0]);
     let pending = infer(bufA[0]), bi = 0;
     for (let f0 = 0; f0 < nfr; f0 += T) {
       const f1 = Math.min(nfr, f0 + T), nf = f1 - f0, p0 = f0 * HOP, cur = bufA[bi];
-      const tm0 = Date.now(); const E = await pending; tModel += Date.now() - tm0; const td0 = Date.now();
+      const tm0 = Date.now(); let E = await pending;
+      if (m.fakeBad && ep === "webgpu") E = E.map(v => new Float32Array(v.length));   // solo per le prove (?prova)
+      // controllo: le stime delle 4 tracce devono avere valori sensati e diversi tra loro. Su alcune schede grafiche
+      // di telefoni (calcolo a 16 bit) escono zeri o valori impossibili: allora rifaccio il blocco col processore.
+      const bad = checkBlock(E, cur.x, nf);
+      if (bad && ep === "webgpu") {
+        gpuFail = bad; postMessage({ type: "progress", phase: "fallback", p: f0 / nfr, ep: "wasm", why: bad });
+        const ws = {}; for (const s of STEMS) ws[s] = await ort.InferenceSession.create(bufs[s], { executionProviders: ["wasm"] });
+        sess = ws; ep = "wasm"; E = await infer(cur);
+        const bad2 = checkBlock(E, cur.x, nf); if (bad2) throw new Error("risultati del modello non validi anche col processore: " + bad2);
+      } else if (bad) throw new Error("risultati del modello non validi: " + bad);
+      tModel += Date.now() - tm0; const td0 = Date.now();
       // maschere morbide: (e² + ε/4) / Σe², sopra i 1024 bin la media della maschera
       const M0 = mk.vocals, M1 = mk.drums, M2 = mk.bass, M3 = mk.other, [E0, E1, E2, E3] = E;
       for (let c = 0; c < 2; c++) for (let f = 0; f < nf; f++) {
@@ -6828,7 +6855,7 @@ onmessage = async e => {
       if (opus) { await enc[s].flush(); enc[s].close(); out[s] = oggOpus(pk[s], n, sr); }
       else out[s] = wavBlob(wav[s], n, sr);
     }
-    postMessage({ type: "done", stems: out, ep, codec: opus ? "opus" : "wav", secs: (Date.now() - t0) / 1000, tModel: tModel / 1000, tDsp: tDsp / 1000 });
+    postMessage({ type: "done", stems: out, ep, codec: opus ? "opus" : "wav", secs: (Date.now() - t0) / 1000, tModel: tModel / 1000, tDsp: tDsp / 1000, gpuInfo, gpuFail });
   } catch (err) { postMessage({ type: "error", msg: String(err && err.message || err) }); }
 };`;
 
@@ -6938,7 +6965,8 @@ async function sepStart() {
     w.onmessage = async e => {
       const m = e.data; if (SEP.worker !== w) return;
       if (m.type === "progress") {
-        const ph = m.phase === "models" ? `Scarico i modelli (solo la prima volta)… ${Math.round(m.p * 100)}%` : m.phase === "prepare" ? "Preparo il motore…"
+        if (m.phase === "fallback") SEP.fallback = m.why;
+        const ph = m.phase === "fallback" ? "La scheda grafica di questo dispositivo dà risultati sbagliati: continuo col processore (più lento)…" : m.phase === "models" ? `Scarico i modelli (solo la prima volta)… ${Math.round(m.p * 100)}%` : m.phase === "prepare" ? "Preparo il motore…"
           : `Separo le tracce… ${Math.round(m.p * 100)}%` + (m.p > 0.05 && m.secs ? ` · mancano circa ${Math.max(1, Math.round(m.secs / m.p * (1 - m.p)))} s` : "") + (m.ep === "webgpu" ? "" : " · senza scheda grafica, più lento");
         $("sepMsg").textContent = ph; $("sepBar").style.width = Math.round((m.phase === "models" ? m.p * 0.15 : m.phase === "sep" ? 0.15 + m.p * 0.85 : 0.15) * 100) + "%";
       } else if (m.type === "done") {
@@ -6948,14 +6976,15 @@ async function sepStart() {
         const mb = SEP_STEMS.reduce((a, [s]) => a + m.stems[s].size, 0) / 1e6;
         if (PL.key === key) sepSet(m.stems); else sepUi();
         $("sepMsg").dataset.keep = "1";
-        $("sepMsg").textContent = `Fatto in ${Math.round(m.secs)} s (${m.ep === "webgpu" ? "scheda grafica" : "processore"}), ${mb.toFixed(1).replace(".", ",")} MB in tutto. Regola le tracce qui sotto.`;
-        SEP.last = { secs: m.secs, ep: m.ep, codec: m.codec, mb, dur, tModel: m.tModel, tDsp: m.tDsp };
+        $("sepMsg").textContent = `Fatto in ${Math.round(m.secs)} s (${m.ep === "webgpu" ? "scheda grafica" : "processore"}), ${mb.toFixed(1).replace(".", ",")} MB in tutto. Regola le tracce qui sotto.`
+          + (m.gpuFail ? ` Scheda grafica non usata: ${m.gpuFail}.` : "") + (m.gpuInfo ? ` [${m.gpuInfo}]` : "");
+        SEP.last = { secs: m.secs, ep: m.ep, codec: m.codec, mb, dur, tModel: m.tModel, tDsp: m.tDsp, gpuInfo: m.gpuInfo, gpuFail: m.gpuFail };
       } else if (m.type === "error") {
         w.terminate(); SEP.worker = null; SEP.busy = false;
         $("sepMsg").textContent = "Separazione non riuscita: " + m.msg; sepUi();
       }
     };
-    w.postMessage({ L, R, ortBase: SEP_ORT, models: SEP_MODELS, noGpu: !!window.__sepNoGpu, wav: !!window.__sepWav }, [L.buffer, R.buffer]);
+    w.postMessage({ L, R, ortBase: SEP_ORT, models: SEP_MODELS, noGpu: !!window.__sepNoGpu, wav: !!window.__sepWav, fakeBad: !!window.__sepFakeBad }, [L.buffer, R.buffer]);
   } catch (err) { SEP.busy = false; $("sepMsg").textContent = "Non riesco a leggere il brano: " + err.message; sepUi(); }
 }
 sepUi();
