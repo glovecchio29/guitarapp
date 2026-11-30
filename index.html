@@ -1082,6 +1082,8 @@ svg .live-hit.long { animation-duration: 2.5s; }
 .sep-box { display: grid; gap: 10px; margin-bottom: 8px; }
 .sep-box .hint { margin: 0; }
 .sep-prog { height: 8px; }
+.sep-mode { justify-self: start; }
+.sep-mode button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
 .sep-mix .stem { grid-template-columns: 78px auto auto minmax(0, 1fr) 44px; }
 .sep-mix .stem output { font-size: 12px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
 .sep-mix .mini-btn[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
@@ -1407,7 +1409,8 @@ svg .zone-num { font: 700 10px var(--font-mono); fill: var(--fg, #e9ecef); text-
       <section class="panel" aria-label="Tracce" id="plTracks">
         <div class="card-head"><h2>Tracce</h2><button class="btn icon help-btn" type="button" data-help aria-label="Come funziona" aria-expanded="false">?</button></div>
         <div class="sep-box" id="sepBox">
-          <p class="hint" id="sepInfo">Separa il brano in 4 tracce (voce, batteria, basso, altro) e regola ognuna: togli la voce, isola il basso, abbassa la batteria. Tutto avviene sul dispositivo.</p>
+          <p class="hint" id="sepInfo">Separa il brano in 4 tracce (voce, batteria, basso, altro) o solo in voce e base, più veloce, e regola ognuna: togli la voce, isola il basso, abbassa la batteria. Tutto avviene sul dispositivo.</p>
+          <div class="seg sep-mode" id="sepModeF" role="group" aria-label="Cosa separare"><button type="button" data-sepmode="four">4 tracce</button><button type="button" data-sepmode="two">Voce e base</button></div>
           <div class="grp"><button class="btn primary" type="button" id="sepGo">Separa le tracce</button><button class="btn" type="button" id="sepStop" hidden>Annulla</button><button class="btn" type="button" id="sepDel" hidden>Elimina le tracce</button><button class="btn" type="button" id="sepReset" hidden>Brano originale</button></div>
           <div class="progress sep-prog" id="sepProg" hidden><div class="bar" id="sepBar"></div></div>
           <p class="hint" id="sepMsg"></p>
@@ -4554,7 +4557,7 @@ async function libDelete(id) {
   try { await libReq("audio", "readwrite", s => s.delete(id)); await libReq("meta", "readwrite", s => s.delete(id)); } catch (e) {}
   LIB.items = LIB.items.filter(x => x.id !== id);
   try { localStorage.removeItem("pl:" + id); localStorage.removeItem("pl:" + id + ":ch"); } catch (e) {}
-  for (const k of [":voc", ":base", ":pdf", ":video", ":sep:vocals", ":sep:drums", ":sep:bass", ":sep:other"]) { try { await libReq("audio", "readwrite", s => s.delete(id + k)); } catch (e) {} }
+  for (const k of [":voc", ":base", ":pdf", ":video", ":sep:vocals", ":sep:drums", ":sep:bass", ":sep:other", ":sep:accompaniment"]) { try { await libReq("audio", "readwrite", s => s.delete(id + k)); } catch (e) {} }
   if (st.lastSong === id) { st.lastSong = null; st.lastPos = 0; save(); }
   if (PL.libId === id && PL.audio) {          // era il brano aperto: lo chiudo
     plPause(); PL.audio.removeAttribute("src"); PL.audio.load(); PL.audio = null;
@@ -6652,29 +6655,39 @@ $("voToTracks").addEventListener("click", () => { plSheetOpen(true); setTimeout(
 // i primi 1024 bin in blocchi da 512 frame (~11,9 s); maschere morbide tra le 4 tracce, estese ai bin alti con la media,
 // applicate allo spettro complesso. Tutto in un worker: WebGPU se c'è, altrimenti WebAssembly. Le tracce escono già
 // compresse in Opus (WebCodecs) dentro un file Ogg, così un brano di 6 minuti occupa ~6 MB a traccia invece di ~120.
-const SEP_STEMS = [["vocals", "Voce"], ["drums", "Batteria"], ["bass", "Basso"], ["other", "Altro"]];
+// Due modalità: 4 tracce (Spleeter 4stems) o voce e base (Spleeter 2stems, metà dei calcoli del modello).
+// L'ultima traccia di ogni modalità ("Altro", "Base") non si ricostruisce: è il brano originale meno le altre
+// (le maschere sommano esattamente a 1, quindi il risultato è lo stesso) e si risparmia una FFT inversa per frame.
+const SEP_MODES = {
+  four: { dir: "spleeter4", label: "4 tracce", stems: [["vocals", "Voce"], ["drums", "Batteria"], ["bass", "Basso"], ["other", "Altro"]], mb: 79 },
+  two: { dir: "spleeter2", label: "Voce e base", stems: [["vocals", "Voce"], ["accompaniment", "Base"]], mb: 39 },
+};
 const SEP_ORT = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/";
-const SEP_MODELS = new URL("modelli/spleeter4/", location.href).href;
+const SEP_MODELS = new URL("modelli/", location.href).href;
 const SEP_WORKER = String.raw`
-const N = 4096, HOP = 1024, T = 512, F = 1024, B = 2049, PAD = N - HOP, STEMS = ["vocals", "drums", "bass", "other"];
+const N = 4096, HOP = 1024, T = 512, F = 1024, B = 2049, PAD = N - HOP;
 const W = new Float32Array(N); for (let i = 0; i < N; i++) W[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N);
-const rev = new Uint16Array(N); for (let i = 0; i < N; i++) { let r = 0; for (let b = 0; b < 12; b++) r = (r << 1) | ((i >> b) & 1); rev[i] = r; }
-const cosT = new Float64Array(N / 2), sinT = new Float64Array(N / 2); for (let k = 0; k < N / 2; k++) { cosT[k] = Math.cos(2 * Math.PI * k / N); sinT[k] = Math.sin(2 * Math.PI * k / N); }
+const rev = new Uint32Array(N); for (let i = 0; i < N; i++) { let r = 0; for (let b = 0; b < 12; b++) r = (r << 1) | ((i >> b) & 1); rev[i] = r; }
 const swA = [], swB = []; for (let i = 0; i < N; i++) if (i < rev[i]) { swA.push(i); swB.push(rev[i]); }
 const SWA = Int32Array.from(swA), SWB = Int32Array.from(swB);
-// FFT radice 2 sul posto, senza scalare (la divisione per N dell'inversa si fa nell'overlap-add)
+// twiddle di ogni stadio in tabelle contigue (dallo stadio da 8 punti in su)
+const TWC = [], TWS = []; for (let size = 8; size <= N; size <<= 1) { const h = size >> 1, c = new Float64Array(h), s = new Float64Array(h); for (let j = 0; j < h; j++) { c[j] = Math.cos(2 * Math.PI * j / size); s[j] = Math.sin(2 * Math.PI * j / size); } TWC.push(c); TWS.push(s); }
+// FFT sul posto, senza scalare (la divisione per N dell'inversa si fa nell'overlap-add): i primi due stadi insieme
+// come butterfly di radice 4 senza moltiplicazioni, poi radice 2 con le tabelle contigue
 function fft(re, im, inv) {
   for (let q = 0; q < SWA.length; q++) { const i = SWA[q], j = SWB[q]; let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; }
-  for (let a = 0; a < N; a += 2) { const b = a + 1, xr = re[b], xi = im[b]; re[b] = re[a] - xr; im[b] = im[a] - xi; re[a] += xr; im[a] += xi; }
+  for (let a = 0; a < N; a += 4) {
+    const r0 = re[a], i0 = im[a], r1 = re[a + 1], i1 = im[a + 1], r2 = re[a + 2], i2 = im[a + 2], r3 = re[a + 3], i3 = im[a + 3];
+    const ar = r0 + r1, ai = i0 + i1, br = r0 - r1, bi = i0 - i1, cr = r2 + r3, ci = i2 + i3, dr = r2 - r3, di = i2 - i3;
+    const er = inv ? -di : di, ei = inv ? dr : -dr;
+    re[a] = ar + cr; im[a] = ai + ci; re[a + 2] = ar - cr; im[a + 2] = ai - ci; re[a + 1] = br + er; im[a + 1] = bi + ei; re[a + 3] = br - er; im[a + 3] = bi - ei;
+  }
   const sg = inv ? 1 : -1;
-  for (let size = 4; size <= N; size <<= 1) {
-    const half = size >> 1, step = N / size;
-    for (let j = 0; j < half; j++) {
-      const wr = cosT[j * step], wi = sg * sinT[j * step];
-      for (let a = j; a < N; a += size) {
-        const b = a + half, br = re[b], bi = im[b], xr = br * wr - bi * wi, xi = br * wi + bi * wr;
-        re[b] = re[a] - xr; im[b] = im[a] - xi; re[a] += xr; im[a] += xi;
-      }
+  for (let size = 8, st = 0; size <= N; size <<= 1, st++) {
+    const half = size >> 1, c = TWC[st], s = TWS[st];
+    for (let i = 0; i < N; i += size) for (let j = 0; j < half; j++) {
+      const a = i + j, b = a + half, wr = c[j], wi = sg * s[j], br = re[b], bi = im[b], xr = br * wr - bi * wi, xi = br * wi + bi * wr;
+      re[b] = re[a] - xr; im[b] = im[a] - xi; re[a] += xr; im[a] += xi;
     }
   }
 }
@@ -6715,7 +6728,7 @@ async function loadModel(base, s, onp) {
   let r = cache && await cache.match(url);
   if (!r) {
     const res = await fetch(url); if (!res.ok) throw new Error("modello " + s + " non scaricato (" + res.status + ")");
-    const tot = +res.headers.get("content-length") || 19714140, rd = res.body.getReader(), parts = []; let got = 0;
+    const tot = +res.headers.get("content-length") || 19700000, rd = res.body.getReader(), parts = []; let got = 0;
     for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; onp(got / tot); }
     const blob = new Blob(parts);
     if (cache) try { await cache.put(url, new Response(blob)); } catch (e) {}
@@ -6724,33 +6737,32 @@ async function loadModel(base, s, onp) {
   onp(1); return new Uint8Array(await r.arrayBuffer());
 }
 onmessage = async e => {
-  const m = e.data;
+  const m = e.data, STEMS = m.stems, NS = STEMS.length, LAST = NS - 1, EPS = 1e-10 / NS;
   try {
     importScripts(m.ortBase + "ort.webgpu.min.js");
     ort.env.wasm.wasmPaths = m.ortBase; ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1;
     const bufs = {};
-    for (let k = 0; k < 4; k++) bufs[STEMS[k]] = await loadModel(m.models, STEMS[k], p => postMessage({ type: "progress", phase: "models", p: (k + p) / 4 }));
+    for (let k = 0; k < NS; k++) bufs[STEMS[k]] = await loadModel(m.models, STEMS[k], p => postMessage({ type: "progress", phase: "models", p: (k + p) / NS }));
     postMessage({ type: "progress", phase: "prepare", p: 0 });
     let ep = "wasm", sess = {};
     const L = m.L, R = m.R, n = L.length, sr = 44100, nfr = Math.ceil((PAD + n) / HOP);
-    const x = new Float32Array(2 * T * F), tensor = () => new ort.Tensor("float32", x, [2, 1, T, F]);
+    const x0 = new Float32Array(2 * T * F);
     let gpuInfo = "", gpuFail = "";
     if (navigator.gpu && !m.noGpu) {
       try { const ad = await navigator.gpu.requestAdapter(); if (ad) { const i = ad.info || {}; gpuInfo = [i.vendor, i.architecture, i.description].filter(Boolean).join(" ") + (ad.features?.has("shader-f16") ? " · f16" : " · senza f16"); } } catch (err) {}
-      try { for (const s of STEMS) sess[s] = await ort.InferenceSession.create(bufs[s], { executionProviders: ["webgpu"] }); await sess.vocals.run({ x: tensor() }); ep = "webgpu"; }
+      try { for (const s of STEMS) sess[s] = await ort.InferenceSession.create(bufs[s], { executionProviders: ["webgpu"] }); await sess[STEMS[0]].run({ x: new ort.Tensor("float32", x0, [2, 1, T, F]) }); ep = "webgpu"; }
       catch (err) { sess = {}; gpuFail = "non si avvia (" + String(err && err.message || err).slice(0, 80) + ")"; }
     }
     if (ep !== "webgpu") for (const s of STEMS) sess[s] = await ort.InferenceSession.create(bufs[s], { executionProviders: ["wasm"] });
     postMessage({ type: "progress", phase: "sep", p: 0, ep });
     // codificatori: Opus se c'è, altrimenti WAV
     let opus = false; if (!m.wav) try { opus = typeof AudioEncoder !== "undefined" && (await AudioEncoder.isConfigSupported({ codec: "opus", sampleRate: sr, numberOfChannels: 2, bitrate: 128000 })).supported; } catch (err) {}
-    const enc = {}, pk = {}, wav = {}; let encErr = null;
-    for (const s of STEMS) {
-      pk[s] = []; wav[s] = [];
-      if (opus) { enc[s] = new AudioEncoder({ output: c => { const d = new Uint8Array(c.byteLength); c.copyTo(d); pk[s].push({ data: d, dur: c.duration || 20000 }); }, error: er => { encErr = er; } });
+    const enc = [], pk = [], wav = [], ts = []; let encErr = null;
+    for (let s = 0; s < NS; s++) {
+      pk.push([]); wav.push([]); ts.push(0);
+      if (opus) { const ss = s; enc[s] = new AudioEncoder({ output: c => { const d = new Uint8Array(c.byteLength); c.copyTo(d); pk[ss].push({ data: d, dur: c.duration || 20000 }); }, error: er => { encErr = er; } });
         enc[s].configure({ codec: "opus", sampleRate: sr, numberOfChannels: 2, bitrate: 128000 }); }
     }
-    const ts = {}; STEMS.forEach(s => ts[s] = 0);
     const emit = (s, l, r) => {                              // campioni finiti di una traccia → codificatore
       const k = l.length; if (!k) return;
       if (opus) { const d = new Float32Array(2 * k); d.set(l, 0); d.set(r, k);
@@ -6762,9 +6774,9 @@ onmessage = async e => {
     const mkBuf = () => ({ x: new Float32Array(2 * T * F), sre: new Float32Array(T * B), sim: new Float32Array(T * B), tre: new Float32Array(T * B), tim: new Float32Array(T * B) });
     const bufA = [mkBuf(), mkBuf()];
     const re = new Float64Array(N), im = new Float64Array(N);
-    const carry = {}; STEMS.forEach(s => carry[s] = [new Float32Array(N - HOP), new Float32Array(N - HOP)]);
-    const mk = {}; STEMS.forEach(s => mk[s] = new Float32Array(2 * T * B));
-    let written = 0, tModel = 0, tDsp = 0; const t0 = Date.now();
+    const carry = []; for (let s = 0; s < LAST; s++) carry.push([new Float32Array(N - HOP), new Float32Array(N - HOP)]);
+    const mk = []; for (let s = 0; s < NS; s++) mk.push(new Float32Array(2 * T * B));
+    let tModel = 0, tDsp = 0; const t0 = Date.now();
     const prep = (f0, bf) => {                                // STFT del blocco che comincia al frame f0
       const f1 = Math.min(nfr, f0 + T), nf = f1 - f0, p0 = f0 * HOP, { x, sre, sim, tre, tim } = bf;
       x.fill(0);
@@ -6773,10 +6785,10 @@ onmessage = async e => {
         for (let i = 0; i < N; i++) { const j = base + i; const ok = j >= 0 && j < n; re[i] = ok ? L[j] * W[i] : 0; im[i] = ok ? R[j] * W[i] : 0; }
         fft(re, im, false);
         for (let k = 0; k < B; k++) {
-          const nk = (N - k) % N, ar = re[k], ai = im[k], br = re[nk], bi = im[nk];
-          const lr = (ar + br) / 2, li = (ai - bi) / 2, rr = (ai + bi) / 2, ri = -(ar - br) / 2, o = f * B + k;
+          const nk = (N - k) & (N - 1), ar = re[k], ai = im[k], br = re[nk], bi = im[nk];
+          const lr = (ar + br) * 0.5, li = (ai - bi) * 0.5, rr = (ai + bi) * 0.5, ri = (br - ar) * 0.5, o = f * B + k;
           sre[o] = lr; sim[o] = li; tre[o] = rr; tim[o] = ri;
-          if (k < F) { x[f * F + k] = Math.hypot(lr, li); x[T * F + f * F + k] = Math.hypot(rr, ri); }
+          if (k < F) { x[f * F + k] = Math.sqrt(lr * lr + li * li); x[T * F + f * F + k] = Math.sqrt(rr * rr + ri * ri); }
         }
       }
     };
@@ -6784,14 +6796,14 @@ onmessage = async e => {
     const checkBlock = (E, x, nf) => {
       let sx = 0, se = 0, nan = 0, diff = 0;
       for (let c = 0; c < 2; c++) for (let f = 0; f < nf; f++) { const o = c * T * F + f * F; for (let k = 0; k < F; k += 4) {
-        const i = o + k, a = E[0][i], b = E[1][i], c2 = E[2][i], d = E[3][i]; sx += x[i];
-        if (!(isFinite(a) && isFinite(b) && isFinite(c2) && isFinite(d))) { nan++; continue; }
-        se += Math.abs(a) + Math.abs(b) + Math.abs(c2) + Math.abs(d); diff += Math.abs(a - b) + Math.abs(b - c2) + Math.abs(c2 - d);
+        const i = o + k; sx += x[i]; let ok = true, prev = 0;
+        for (let s = 0; s < NS; s++) { const v = E[s][i]; if (!isFinite(v)) { ok = false; break; } se += Math.abs(v); if (s) diff += Math.abs(v - prev); prev = v; }
+        if (!ok) nan++;
       } }
       if (sx < 1e-3) return "";                               // blocco di silenzio: niente da controllare
       if (nan) return nan + " valori non numerici";
       if (se < 0.05 * sx) return "stime quasi a zero (" + (se / sx * 100).toFixed(1) + "% dell'ingresso)";
-      if (diff < 1e-3 * se) return "stime identiche per le 4 tracce";
+      if (diff < 1e-3 * se) return "stime identiche per le " + NS + " tracce";
       return "";
     };
     const infer = async bf => { const E = []; for (const s of STEMS) E.push((await sess[s].run({ x: new ort.Tensor("float32", bf.x, [2, 1, T, F]) })).y.data); return E; };
@@ -6801,7 +6813,7 @@ onmessage = async e => {
       const f1 = Math.min(nfr, f0 + T), nf = f1 - f0, p0 = f0 * HOP, cur = bufA[bi];
       const tm0 = Date.now(); let E = await pending;
       if (m.fakeBad && ep === "webgpu") E = E.map(v => new Float32Array(v.length));   // solo per le prove (?prova)
-      // controllo: le stime delle 4 tracce devono avere valori sensati e diversi tra loro. Su alcune schede grafiche
+      // controllo: le stime delle tracce devono avere valori sensati e diversi tra loro. Su alcune schede grafiche
       // di telefoni (calcolo a 16 bit) escono zeri o valori impossibili: allora rifaccio il blocco col processore.
       const bad = checkBlock(E, cur.x, nf);
       if (bad && ep === "webgpu") {
@@ -6811,22 +6823,25 @@ onmessage = async e => {
         const bad2 = checkBlock(E, cur.x, nf); if (bad2) throw new Error("risultati del modello non validi anche col processore: " + bad2);
       } else if (bad) throw new Error("risultati del modello non validi: " + bad);
       tModel += Date.now() - tm0; const td0 = Date.now();
-      // maschere morbide: (e² + ε/4) / Σe², sopra i 1024 bin la media della maschera
-      const M0 = mk.vocals, M1 = mk.drums, M2 = mk.bass, M3 = mk.other, [E0, E1, E2, E3] = E;
+      // maschere morbide: (e² + ε/NS) / (Σe² + ε), sopra i 1024 bin la media della maschera. Servono solo quelle
+      // delle tracce ricostruite (l'ultima è per differenza), ma il denominatore usa tutte le stime.
+      const sq = new Float64Array(NS), sum = new Float64Array(NS);
       for (let c = 0; c < 2; c++) for (let f = 0; f < nf; f++) {
-        const o = c * T * F + f * F, b0 = c * T * B + f * B; let s0 = 0, s1 = 0, s2 = 0, s3 = 0;
+        const o = c * T * F + f * F, b0 = c * T * B + f * B; sum.fill(0);
         for (let k = 0; k < F; k++) {
-          const a0 = E0[o + k] * E0[o + k], a1 = E1[o + k] * E1[o + k], a2 = E2[o + k] * E2[o + k], a3 = E3[o + k] * E3[o + k], den = a0 + a1 + a2 + a3 + 1e-10;
-          const q0 = (a0 + 2.5e-11) / den, q1 = (a1 + 2.5e-11) / den, q2 = (a2 + 2.5e-11) / den, q3 = (a3 + 2.5e-11) / den;
-          M0[b0 + k] = q0; M1[b0 + k] = q1; M2[b0 + k] = q2; M3[b0 + k] = q3; s0 += q0; s1 += q1; s2 += q2; s3 += q3;
+          let den = 1e-10; for (let s = 0; s < NS; s++) { const v = E[s][o + k]; sq[s] = v * v; den += sq[s]; }
+          for (let s = 0; s < LAST; s++) { const q = (sq[s] + EPS) / den; mk[s][b0 + k] = q; sum[s] += q; }
         }
-        M0.fill(s0 / F, b0 + F, b0 + B); M1.fill(s1 / F, b0 + F, b0 + B); M2.fill(s2 / F, b0 + F, b0 + B); M3.fill(s3 / F, b0 + F, b0 + B);
+        for (let s = 0; s < LAST; s++) mk[s].fill(sum[s] / F, b0 + F, b0 + B);
       }
       // il blocco dopo parte subito sulla scheda grafica
       if (f1 < nfr) { prep(f1, bufA[1 - bi]); pending = infer(bufA[1 - bi]); }
       const { sre, sim, tre, tim } = cur;
       const Lb = (nf - 1) * HOP + N, last = f1 >= nfr, cut = last ? Lb : nf * HOP;
-      for (const s of STEMS) {
+      const lo = Math.max(0, PAD - p0), hi = Math.min(cut, n + PAD - p0);
+      const restL = hi > lo ? new Float32Array(hi - lo) : null, restR = restL ? new Float32Array(hi - lo) : null;   // brano originale meno le tracce ricostruite
+      if (restL) for (let i = lo; i < hi; i++) { const j = p0 + i - PAD; restL[i - lo] = L[j]; restR[i - lo] = R[j]; }
+      for (let s = 0; s < LAST; s++) {
         const accL = new Float32Array(Lb), accR = new Float32Array(Lb), M = mk[s];
         accL.set(carry[s][0], 0); accR.set(carry[s][1], 0);
         for (let f = 0; f < nf; f++) {
@@ -6834,58 +6849,62 @@ onmessage = async e => {
             const o = f * B + k, ml = M[o], mr = M[T * B + o];
             const yl = sre[o] * ml, yli = sim[o] * ml, yr = tre[o] * mr, yri = tim[o] * mr;
             re[k] = yl - yri; im[k] = yli + yr;
-            if (k > 0 && k < N / 2) { re[N - k] = yl + yri; im[N - k] = -yli + yr; }
+            if (k > 0 && k < N / 2) { re[N - k] = yl + yri; im[N - k] = yr - yli; }
           }
           fft(re, im, true);
           const off = f * HOP; for (let i = 0; i < N; i++) { const w = WN[i]; accL[off + i] += re[i] * w; accR[off + i] += im[i] * w; }
           if ((f & 63) === 63) await new Promise(r => setTimeout(r, 0));   // lascio partire i passi successivi della scheda grafica
         }
         // campioni definitivi del blocco, da coordinate con PAD a campioni veri
-        const lo = Math.max(0, PAD - p0), hi = Math.min(cut, n + PAD - p0);
-        if (hi > lo) emit(s, accL.slice(lo, hi), accR.slice(lo, hi));
-        if (!last) { carry[s] = [accL.slice(cut, cut + N - HOP), accR.slice(cut, cut + N - HOP)]; }
+        if (restL) { const l = accL.slice(lo, hi), r = accR.slice(lo, hi); for (let i = 0; i < l.length; i++) { restL[i] -= l[i]; restR[i] -= r[i]; } emit(s, l, r); }
+        if (!last) carry[s] = [accL.slice(cut, cut + N - HOP), accR.slice(cut, cut + N - HOP)];
       }
-      bi = 1 - bi;
-      written = Math.min(n, f1 * HOP - PAD); tDsp += Date.now() - td0;
+      if (restL) emit(LAST, restL, restR);
+      bi = 1 - bi; tDsp += Date.now() - td0;
       if (encErr) throw encErr;
       postMessage({ type: "progress", phase: "sep", p: f1 / nfr, ep, secs: (Date.now() - t0) / 1000 });
     }
     const out = {};
-    for (const s of STEMS) {
-      if (opus) { await enc[s].flush(); enc[s].close(); out[s] = oggOpus(pk[s], n, sr); }
-      else out[s] = wavBlob(wav[s], n, sr);
+    for (let s = 0; s < NS; s++) {
+      if (opus) { await enc[s].flush(); enc[s].close(); out[STEMS[s]] = oggOpus(pk[s], n, sr); }
+      else out[STEMS[s]] = wavBlob(wav[s], n, sr);
     }
     postMessage({ type: "done", stems: out, ep, codec: opus ? "opus" : "wav", secs: (Date.now() - t0) / 1000, tModel: tModel / 1000, tDsp: tDsp / 1000, gpuInfo, gpuFail });
   } catch (err) { postMessage({ type: "error", msg: String(err && err.message || err) }); }
 };`;
 
-var SEP = { worker: null, busy: false, els: null, timer: 0, t0: 0 };
+var SEP = { worker: null, busy: false, els: null, timer: 0, t0: 0, mode: null };
+const sepStems = () => SEP_MODES[SEP.mode || "four"].stems;
+if (!SEP_MODES[st.sepMode]) st.sepMode = "four";
 function sepCfg() { try { return JSON.parse(localStorage.getItem(PL.key + ":sepmix") || "null") || {}; } catch (e) { return {}; } }
 function sepSaveCfg(c) { try { localStorage.setItem(PL.key + ":sepmix", JSON.stringify(c)); } catch (e) {} }
 function sepVol(c, s) { return c.vol?.[s] ?? 100; }
 // le tracce suonano al posto del brano solo se il mixer non è "tutto al 100%"
 function sepOn() {
   if (!SEP || !SEP.els) return false;
-  const c = sepCfg(); return !!c.solo || SEP_STEMS.some(([s]) => sepVol(c, s) !== 100 || c.mute?.[s]);
+  const c = sepCfg(); return !!c.solo || sepStems().some(([s]) => sepVol(c, s) !== 100 || c.mute?.[s]);
 }
 function sepReset() {
   if (!SEP) return;
   if ($("sepMsg")) delete $("sepMsg").dataset.keep;
   clearInterval(SEP.timer); SEP.timer = 0;
   if (SEP.els) Object.values(SEP.els).forEach(x => stmDrop(x));
-  SEP.els = null; sepUi();
+  SEP.els = null; SEP.mode = null; sepUi();
 }
-function sepSet(blobs) {
-  sepReset(); SEP.els = {};
-  SEP_STEMS.forEach(([s]) => { if (blobs[s]) SEP.els[s] = { el: stmEl(blobs[s]), src: null, g: null }; });
+function sepSet(blobs, mode) {
+  sepReset(); SEP.els = {}; SEP.mode = mode;
+  sepStems().forEach(([s]) => { if (blobs[s]) SEP.els[s] = { el: stmEl(blobs[s]), src: null, g: null }; });
   sepUi();
 }
 async function sepRestore() {
   const id = PL.libId, key = PL.key; if (!id) { sepUi(); return; }
-  const got = {};
-  for (const [s] of SEP_STEMS) { try { const b = await libReq("audio", "readonly", st2 => st2.get(id + ":sep:" + s)); if (b) got[s] = b; } catch (e) {} }
-  if (PL.key !== key) return;
-  if (Object.keys(got).length === SEP_STEMS.length) sepSet(got); else sepUi();
+  for (const mode of ["four", "two"]) {
+    const got = {}, stems = SEP_MODES[mode].stems;
+    for (const [s] of stems) { try { const b = await libReq("audio", "readonly", st2 => st2.get(id + ":sep:" + s)); if (b) got[s] = b; } catch (e) {} }
+    if (PL.key !== key) return;
+    if (Object.keys(got).length === stems.length) { sepSet(got, mode); return; }
+  }
+  sepUi();
 }
 function sepWire() {
   const g = plGraph(), c = ac();
@@ -6896,7 +6915,7 @@ function sepApply() {
   if (on) sepWire();
   const g = PL.graph; if (g?.mixG) g.mixG.gain.value = on || stmOn() ? 0 : 1;
   const c = sepCfg();
-  SEP_STEMS.forEach(([s]) => {
+  sepStems().forEach(([s]) => {
     const x = SEP.els?.[s]; if (!x?.g) return;
     const audible = on && (c.solo ? c.solo === s : !c.mute?.[s]);
     x.g.gain.value = audible ? Math.pow(sepVol(c, s) / 100, 1.5) : 0;
@@ -6921,14 +6940,16 @@ function sepUi() {
   const has = !!SEP.els, c = sepCfg();
   $("sepGo").hidden = has || SEP.busy; $("sepStop").hidden = !SEP.busy; $("sepDel").hidden = !has || SEP.busy; $("sepReset").hidden = !has || !sepOn();
   $("sepProg").hidden = !SEP.busy; $("sepMix").hidden = !has;
-  $("sepInfo").hidden = has;
-  if (!SEP.busy && !$("sepMsg").dataset.keep) $("sepMsg").textContent = has ? "Abbassa, togli (M) o isola (S) una traccia. Con tutte al 100% senti il brano originale." : PL.audio ? "Ci vogliono circa 1–2 minuti per un brano di 5 minuti con la scheda grafica, di più senza." : "";
+  $("sepInfo").hidden = has; $("sepModeF").hidden = has || SEP.busy;
+  $("sepModeF").querySelectorAll("[data-sepmode]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.sepmode === st.sepMode)));
+  if (!SEP.busy && !$("sepMsg").dataset.keep) $("sepMsg").textContent = has ? "Abbassa, togli (M) o isola (S) una traccia. Con tutte al 100% senti il brano originale."
+    : PL.audio ? (st.sepMode === "two" ? "Voce e base: circa metà del tempo delle 4 tracce. La prima volta scarica i modelli (39 MB)." : "4 tracce: voce, batteria, basso, altro. La prima volta scarica i modelli (79 MB).") : "";
   if (has) {
-    if (!$("sepMix").children.length) $("sepMix").innerHTML = SEP_STEMS.map(([s, nm]) => `<div class="stem" data-stem="${s}"><b>${nm}</b>
+    if ($("sepMix").dataset.mode !== SEP.mode) { $("sepMix").dataset.mode = SEP.mode; $("sepMix").innerHTML = sepStems().map(([s, nm]) => `<div class="stem" data-stem="${s}"><b>${nm}</b>
       <button class="mini-btn" type="button" data-mute="${s}" aria-label="Muto ${nm}" aria-pressed="false">M</button>
       <button class="mini-btn" type="button" data-solo="${s}" aria-label="Solo ${nm}" aria-pressed="false">S</button>
-      <input type="range" min="0" max="100" step="1" data-vol="${s}" aria-label="Volume ${nm}"><output data-volv="${s}"></output></div>`).join("");
-    SEP_STEMS.forEach(([s]) => {
+      <input type="range" min="0" max="100" step="1" data-vol="${s}" aria-label="Volume ${nm}"><output data-volv="${s}"></output></div>`).join(""); }
+    sepStems().forEach(([s]) => {
       const row = $("sepMix").querySelector(`[data-stem="${s}"]`), v = sepVol(c, s), muted = !!c.mute?.[s], solo = c.solo === s;
       row.querySelector("[data-mute]").setAttribute("aria-pressed", String(muted)); row.querySelector("[data-solo]").setAttribute("aria-pressed", String(solo));
       const r = row.querySelector("[data-vol]"); if (document.activeElement !== r) r.value = v; row.querySelector("[data-volv]").textContent = v + "%";
@@ -6943,9 +6964,10 @@ $("sepMix").addEventListener("click", e => {
   if (so) sepChange(c => { c.solo = c.solo === so.dataset.solo ? null : so.dataset.solo; });
 });
 $("sepMix").addEventListener("input", e => { const r = e.target.closest("[data-vol]"); if (r) sepChange(c => { c.vol = c.vol || {}; c.vol[r.dataset.vol] = +r.value; }); });
+$("sepModeF").addEventListener("click", e => { const b = e.target.closest("[data-sepmode]"); if (!b) return; st.sepMode = b.dataset.sepmode; save(); sepUi(); });
 $("sepReset").addEventListener("click", () => sepChange(c => { c.vol = {}; c.mute = {}; c.solo = null; }));
 $("sepDel").addEventListener("click", () => {
-  if (PL.libId) SEP_STEMS.forEach(([s]) => libReq("audio", "readwrite", st2 => st2.delete(PL.libId + ":sep:" + s)).catch(() => {}));
+  if (PL.libId) Object.values(SEP_MODES).forEach(md => md.stems.forEach(([s]) => libReq("audio", "readwrite", st2 => st2.delete(PL.libId + ":sep:" + s)).catch(() => {})));
   if (PL.libId) libUpdate(PL.libId, { sep: false });
   sepSaveCfg({}); sepReset(); sepApply(); $("sepMsg").textContent = "Tracce eliminate.";
 });
@@ -6953,7 +6975,7 @@ $("sepStop").addEventListener("click", () => { SEP.worker?.terminate(); SEP.work
 $("sepGo").addEventListener("click", sepStart);
 async function sepStart() {
   if (SEP.busy || !PL.audio) return;
-  const key = PL.key, libId = PL.libId;
+  const key = PL.key, libId = PL.libId, mode = SEP_MODES[st.sepMode] ? st.sepMode : "four", md = SEP_MODES[mode];
   SEP.busy = true; $("sepMsg").dataset.keep = "1"; $("sepMsg").textContent = "Leggo il brano…"; $("sepBar").style.width = "0%"; sepUi();
   try {
     const file = await (await fetch(PL.audio.src)).arrayBuffer();
@@ -6971,20 +6993,23 @@ async function sepStart() {
         $("sepMsg").textContent = ph; $("sepBar").style.width = Math.round((m.phase === "models" ? m.p * 0.15 : m.phase === "sep" ? 0.15 + m.p * 0.85 : 0.15) * 100) + "%";
       } else if (m.type === "done") {
         w.terminate(); SEP.worker = null; SEP.busy = false;
-        if (libId) for (const [s] of SEP_STEMS) { try { await libReq("audio", "readwrite", st2 => st2.put(m.stems[s], libId + ":sep:" + s)); } catch (er) {} }
-        if (libId) libUpdate(libId, { sep: true });
-        const mb = SEP_STEMS.reduce((a, [s]) => a + m.stems[s].size, 0) / 1e6;
-        if (PL.key === key) sepSet(m.stems); else sepUi();
+        if (libId) {
+          for (const other of Object.values(SEP_MODES)) for (const [s] of other.stems) if (!m.stems[s]) { try { await libReq("audio", "readwrite", st2 => st2.delete(libId + ":sep:" + s)); } catch (er) {} }
+          for (const [s] of md.stems) { try { await libReq("audio", "readwrite", st2 => st2.put(m.stems[s], libId + ":sep:" + s)); } catch (er) {} }
+          libUpdate(libId, { sep: mode });
+        }
+        const mb = md.stems.reduce((a, [s]) => a + m.stems[s].size, 0) / 1e6;
+        if (PL.key === key) { sepSaveCfg({}); sepSet(m.stems, mode); } else sepUi();
         $("sepMsg").dataset.keep = "1";
         $("sepMsg").textContent = `Fatto in ${Math.round(m.secs)} s (${m.ep === "webgpu" ? "scheda grafica" : "processore"}), ${mb.toFixed(1).replace(".", ",")} MB in tutto. Regola le tracce qui sotto.`
           + (m.gpuFail ? ` Scheda grafica non usata: ${m.gpuFail}.` : "") + (m.gpuInfo ? ` [${m.gpuInfo}]` : "");
-        SEP.last = { secs: m.secs, ep: m.ep, codec: m.codec, mb, dur, tModel: m.tModel, tDsp: m.tDsp, gpuInfo: m.gpuInfo, gpuFail: m.gpuFail };
+        SEP.last = { mode, secs: m.secs, ep: m.ep, codec: m.codec, mb, dur, tModel: m.tModel, tDsp: m.tDsp, gpuInfo: m.gpuInfo, gpuFail: m.gpuFail };
       } else if (m.type === "error") {
         w.terminate(); SEP.worker = null; SEP.busy = false;
         $("sepMsg").textContent = "Separazione non riuscita: " + m.msg; sepUi();
       }
     };
-    w.postMessage({ L, R, ortBase: SEP_ORT, models: SEP_MODELS, noGpu: !!window.__sepNoGpu, wav: !!window.__sepWav, fakeBad: !!window.__sepFakeBad }, [L.buffer, R.buffer]);
+    w.postMessage({ L, R, stems: md.stems.map(x => x[0]), ortBase: SEP_ORT, models: SEP_MODELS + md.dir + "/", noGpu: !!window.__sepNoGpu, wav: !!window.__sepWav, fakeBad: !!window.__sepFakeBad }, [L.buffer, R.buffer]);
   } catch (err) { SEP.busy = false; $("sepMsg").textContent = "Non riesco a leggere il brano: " + err.message; sepUi(); }
 }
 sepUi();
