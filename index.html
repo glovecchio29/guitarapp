@@ -1307,6 +1307,36 @@ main.tab-in > :not(.dock) { animation: tab-in .22s ease-out; }
 .pp-head .wait-logo { display: inline-flex; }
 .wait-logo:has(+ #sepProg:not([hidden])) { display: flex; justify-content: center; margin-bottom: 4px; }
 @media (prefers-reduced-motion: reduce) { main.tab-in > :not(.dock), .pl-sheet, .sheet, .ear-ans.right, .ear-ans.wrong, .ear-fb { animation: none !important; } .wait-logo .lg-str { animation: none; } }
+
+/* Accordi › Allenati */
+.ct-ex { align-self: flex-start; max-width: 100%; overflow-x: auto; }
+.ct-pick { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; }
+.ct-pick .field { flex: 1 1 160px; }
+.ct-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.ct-dia { display: grid; justify-items: center; gap: 4px; padding: 10px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-l); min-width: 0; }
+.ct-dia b { font: 700 22px var(--font-display); }
+.ct-dia svg.chsvg { width: min(100%, 190px); height: auto; }
+.ct-dia.big svg.chsvg { width: min(100%, 240px); } .ct-dia.big b { font-size: 30px; }
+.ct-dia.small svg.chsvg { width: min(100%, 120px); } .ct-dia.small b { font-size: 16px; }
+.ct-now { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 12px; align-items: center; }
+.ct-next { display: grid; gap: 4px; justify-items: center; opacity: .75; }
+.ct-go { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: center; }
+.ct-big { min-height: 52px; padding-inline: 26px; font-size: 17px; }
+.ct-best { color: var(--muted); font-size: 14px; } .ct-best b { color: var(--fg); font-size: 17px; }
+.ct-tap { display: grid; justify-items: center; gap: 2px; width: 100%; min-height: 180px; padding: 16px; border: 2px solid var(--accent); border-radius: var(--r-xl); background: var(--accent-soft); color: var(--fg); cursor: pointer; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+.ct-tap .ct-time { font: 700 18px var(--font-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+.ct-tap .ct-count { font: 700 72px/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.ct-tap small { color: var(--muted); }
+.ct-tap.hit .ct-count { animation: ans-ok .25s cubic-bezier(.3,1.6,.5,1); }
+.ct-hist { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; font-size: 14px; } .ct-hist small { color: var(--muted); }
+.ct-beats { display: flex; justify-content: center; gap: 10px; }
+.ct-beats i { width: 14px; height: 14px; border-radius: 50%; background: var(--line); transition: background .05s; }
+.ct-beats i.one { width: 18px; height: 18px; } .ct-beats i.on { background: var(--accent); } .ct-beats i.one.on { background: var(--root); }
+.ct-mem { display: grid; justify-items: center; gap: 12px; padding: 8px 0; }
+.ct-name { font: 700 56px/1.1 var(--font-display); }
+@media (max-width: 599px) { .ct-now { grid-template-columns: minmax(0, 1fr); } .ct-next { grid-template-columns: auto 1fr; align-items: center; } .ct-name { font-size: 44px; } }
+body.ch-train[data-tab="chords"] #now { display: none; }
+.ct-pick .bpm-in { width: 100%; }
 </style>
 
 <!-- Schermata di avvio animata: la cassa compare, la buca rossa si accende, le corde scendono e vibrano.
@@ -1670,6 +1700,7 @@ main.tab-in > :not(.dock) { animation: tab-in .22s ease-out; }
     </section>
 
     <!-- ===== ACCORDI ===== -->
+    <section class="panel only-chords ch-train" id="chTrain" aria-label="Allenati con gli accordi" hidden></section>
     <div class="chlayout only-chords" id="chLayout">
       <div class="chmain">
         <section class="panel chhead" aria-label="Accordo scelto">
@@ -3323,6 +3354,9 @@ function catHtml(cls, ico, title, desc, cards, id) {
     ${cards.length ? `<div class="chgrid${st.chOrient === "h" ? " h" : ""}">${cards.join("")}</div>` : `<p class="hint cat-empty">Nessuna diteggiatura in questa categoria.</p>`}</section>`;
 }
 function renderChordsTab() {
+  // "Allenati" (parte 07b): al posto della libreria
+  const train = st.chSub === "train"; $("chLayout").hidden = train; $("chTrain").hidden = !train; document.body.classList.toggle("ch-train", train);
+  if (train) { current.tabTitle = "Allenati"; ctRender(); return; }
   const r = rootFrom(st.root), type = ctById(st.chType), tun = tuningObj().midi, nS = tun.length;
   if (st.chView === "caged") st.chView = "all";
   const lib = st.chView !== "id";
@@ -3417,6 +3451,150 @@ function renderChordsTab() {
   $("chLegend").innerHTML = lib ? type.deg.map(d => `<span><i class="${st.colors !== "role" ? degClass(d) : d === "1" ? "r" : ""}"></i>${degLabel(d)}</span>`).join("") : "";
 }
 
+// ===================== Accordi: allenati (cambi in un minuto, cambi a tempo, forme a memoria) =====================
+// Tre esercizi sulle forme più usate. Le diteggiature vengono dalla libreria (forme CAGED, la versione aperta se c'è).
+// Record e ripassi restano salvati in st.ct (sul dispositivo).
+const CT_CHORDS = [["C", 0, "maj"], ["D", 0, "maj"], ["E", 0, "maj"], ["G", 0, "maj"], ["A", 0, "maj"], ["A", 0, "min"], ["E", 0, "min"], ["D", 0, "min"],
+  ["F", 0, "maj"], ["E", 0, "7"], ["A", 0, "7"], ["D", 0, "7"], ["G", 0, "7"], ["B", 0, "7"], ["C", 0, "7"], ["B", 0, "min"]];
+const CT_PROGS = [["C", "G", "Am", "F"], ["G", "D", "Em", "C"], ["A", "D", "E"], ["Am", "F", "C", "G"], ["E", "A", "B7"], ["D", "G", "A"], ["C", "Am", "Dm", "G7"], ["Em", "C", "G", "D"]];
+const CT_SETS = [["base", "Accordi aperti", 9], ["sett", "Con le settime", 15], ["tutti", "Tutti, anche Fa e Sim", 16]];
+if (!st.ct) st.ct = { ex: "min", a: "C", b: "G", prog: 0, bpm: 60, beats: 4, up: true, set: "base", best: {}, hist: [], mem: {} };
+const CT = { run: null };
+const ctKey = c => c[0] + (c[1] > 0 ? "#" : c[1] < 0 ? "b" : "") + (c[2] === "maj" ? "" : c[2] === "min" ? "m" : c[2]);
+const ctFind = k => CT_CHORDS.find(c => ctKey(c) === k) || CT_CHORDS[0];
+function ctInfo(k) {
+  const c = ctFind(k), li = LETTERS.indexOf(c[0]), r = { li, acc: c[1], pc: mod12(LETTER_PC[li] + c[1]) }, type = ctById(c[2]);
+  const vs = cagedVoicings(r, type), open = vs.find(x => x.v.includes(0) && !x.v.slice(0).some(f => f > 4));
+  const v = (open || vs.sort((a, b) => a.lo - b.lo)[0])?.v || null;
+  return { k, r, type, v, name: chordName(r, type), midis: v ? v.map((f, s) => f >= 0 ? tuningObj().midi[s] + f : null).filter(m => m != null) : [] };
+}
+const ctDiagram = (k, cls = "") => { const i = ctInfo(k); return `<div class="ct-dia ${cls}"><b>${i.name}</b>${i.v ? chordSvg(i.v, i.r, i.type) : ""}</div>`; };
+const ctOptions = sel => CT_CHORDS.map(c => { const k = ctKey(c); return `<option value="${k}"${k === sel ? " selected" : ""}>${ctInfo(k).name}</option>`; }).join("");
+function ctClick(t, strong) { try { drum("m", t, strong ? 1 : 0.7, ac().destination); } catch (e) {} }
+
+function ctRender() {
+  const T = st.ct, el = $("chTrain"); if (!el) return;
+  const seg = `<div class="seg ct-ex" role="tablist">${[["min", "Un minuto"], ["tempo", "A tempo"], ["mem", "A memoria"]].map(([v, n]) => `<button data-ctex="${v}" aria-pressed="${T.ex === v}">${n}</button>`).join("")}</div>`;
+  let body = "";
+  if (T.ex === "min") {
+    const key = T.a + "-" + T.b, best = T.best[key] || 0, run = CT.run?.kind === "min" ? CT.run : null;
+    body = `${run ? "" : `<p class="hint">Cambia da un accordo all'altro più volte che puoi in un minuto, pulito: a ogni cambio riuscito tocca il riquadro grande. È il modo più veloce per sciogliere i passaggi difficili.</p>`}
+      <div class="ct-pick"${run ? " hidden" : ""}><label class="field"><span class="label">Primo accordo</span><select data-ct="a">${ctOptions(T.a)}</select></label>
+        <label class="field"><span class="label">Secondo accordo</span><select data-ct="b">${ctOptions(T.b)}</select></label></div>
+      <div class="ct-pair">${ctDiagram(T.a)}${ctDiagram(T.b)}</div>
+      ${run ? `<button class="ct-tap" id="ctTap" type="button" data-ctgo="tap"><span class="ct-time" id="ctTime">${run.left}</span><span class="ct-count" id="ctCount">${run.n}</span><small>tocca a ogni cambio</small></button>
+        <button class="btn" type="button" data-ctgo="stop">■ Ferma</button>`
+      : `<div class="ct-go"><button class="btn primary ct-big" type="button" data-ctgo="min">▶ Inizia: 60 secondi</button><span class="ct-best">Record ${ctInfo(T.a).name} – ${ctInfo(T.b).name}: <b>${best || "–"}</b></span></div>`}
+      ${T.hist.length ? `<div class="ct-hist"><span class="label">Ultime prove</span>${T.hist.slice(0, 6).map(h => `<span>${h.p}: <b>${h.n}</b> <small>${h.d}</small></span>`).join("")}</div>` : ""}`;
+  } else if (T.ex === "tempo") {
+    const run = CT.run?.kind === "tempo" ? CT.run : null, prog = CT_PROGS[T.prog] || CT_PROGS[0];
+    const cur = run ? prog[run.ci] : prog[0], nxt = run ? prog[(run.ci + 1) % prog.length] : prog[1 % prog.length];
+    body = `<p class="hint">Il metronomo batte e l'accordo cambia ogni ${T.beats} battiti: arriva sul nuovo accordo esattamente sull'uno. Se tieni il passo, il tempo sale da solo a ogni giro.</p>
+      <div class="ct-pick"><label class="field"><span class="label">Giro di accordi</span><select data-ct="prog">${CT_PROGS.map((p, i) => `<option value="${i}"${i === T.prog ? " selected" : ""}>${p.map(k => ctInfo(k).name).join(" – ")}</option>`).join("")}</select></label>
+        <label class="field"><span class="label">Battiti per accordo</span><select data-ct="beats">${[4, 2, 8].map(b => `<option value="${b}"${b === T.beats ? " selected" : ""}>${b}</option>`).join("")}</select></label>
+        <label class="field"><span class="label">Tempo (BPM)</span><input class="bpm-in" type="number" data-ct="bpm" min="30" max="200" step="5" inputmode="numeric" value="${run ? run.bpm : T.bpm}"></label>
+        <label class="check"><input type="checkbox" data-ct="up"${T.up ? " checked" : ""}> Accelera di 5 BPM a ogni giro</label></div>
+      <div class="ct-now">${ctDiagram(cur, "big")}<div class="ct-next"><span class="label">Poi</span>${ctDiagram(nxt, "small")}</div></div>
+      <div class="ct-beats" id="ctBeats">${Array.from({ length: T.beats }, (_, i) => `<i class="${run && run.beat === i ? "on" : ""}${i === 0 ? " one" : ""}"></i>`).join("")}</div>
+      <div class="ct-go">${run ? `<button class="btn primary ct-big" type="button" data-ctgo="stop">■ Ferma</button><span class="ct-best">${run.count > 0 ? "" : "Conteggio… "}${run.bpm} BPM · giro ${run.lap + 1}</span>`
+        : `<button class="btn primary ct-big" type="button" data-ctgo="tempo">▶ Inizia</button>`}</div>`;
+  } else {
+    const set = CT_SETS.find(s => s[0] === T.set) || CT_SETS[0], m = CT.mem || (CT.mem = { k: ctMemPick(), shown: false, ok: 0, tot: 0 });
+    body = `<p class="hint">Leggi il nome, prendi la forma sulla chitarra senza guardare, poi controlla. Gli accordi che sbagli tornano più spesso.</p>
+      <div class="ct-pick"><label class="field"><span class="label">Quali accordi</span><select data-ct="set">${CT_SETS.map(s => `<option value="${s[0]}"${s[0] === set[0] ? " selected" : ""}>${s[1]}</option>`).join("")}</select></label>
+        <span class="ct-best">Oggi: <b>${m.ok}</b> su ${m.tot}</span></div>
+      <div class="ct-mem"><div class="ct-name">${ctInfo(m.k).name}</div>
+        ${m.shown ? `${ctDiagram(m.k, "big")}<div class="ct-go"><button class="btn" type="button" data-ctgo="memno">Da ripassare</button><button class="btn primary" type="button" data-ctgo="memok">✓ La sapevo</button></div>`
+        : `<div class="ct-go"><button class="btn primary ct-big" type="button" data-ctgo="memshow">Mostra la forma</button></div>`}</div>`;
+  }
+  el.innerHTML = `<div class="board-head"><h2>Allenati con gli accordi</h2></div>${seg}${body}`;
+}
+function ctMemPick() {
+  const T = st.ct, n = (CT_SETS.find(s => s[0] === T.set) || CT_SETS[0])[2], keys = CT_CHORDS.slice(0, n).map(ctKey).filter(k => k !== CT.mem?.k);
+  const w = keys.map(k => 1 / (1 + Math.max(0, T.mem[k] || 0)));       // più "punti" ha un accordo, meno spesso torna
+  let x = Math.random() * w.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < keys.length; i++) { x -= w[i]; if (x <= 0) return keys[i]; }
+  return keys[0];
+}
+function ctStop() {
+  if (!CT.run) return;
+  clearInterval(CT.run.tm); const r = CT.run; CT.run = null;
+  if (r.kind === "min" && r.done) {
+    const T = st.ct, key = T.a + "-" + T.b, rec = r.n > (T.best[key] || 0);
+    if (rec) T.best[key] = r.n;
+    T.hist.unshift({ p: `${ctInfo(T.a).name}–${ctInfo(T.b).name}`, n: r.n, d: new Date().toLocaleDateString("it-IT", { day: "numeric", month: "short" }) }); T.hist = T.hist.slice(0, 12);
+    save(); ctRender();
+    const best = $("chTrain").querySelector(".ct-best"); if (best) best.innerHTML = `${rec ? "Nuovo record! " : ""}${r.n} cambi · record: <b>${T.best[key]}</b>`;
+    return;
+  }
+  ctRender();
+}
+function ctStartMin() {
+  ctStop(); ac().resume?.();
+  CT.run = { kind: "min", n: 0, left: 60, t0: performance.now() };
+  ctClick(ac().currentTime + 0.02, true);
+  CT.run.tm = setInterval(() => {
+    const r = CT.run; if (!r) return;
+    const left = Math.max(0, 60 - Math.floor((performance.now() - r.t0) / 1000));
+    if (left !== r.left) { r.left = left; if ($("ctTime")) $("ctTime").textContent = left; if (left <= 3 && left > 0) ctClick(ac().currentTime + 0.01, false); }
+    if (left === 0) { r.done = true; ctClick(ac().currentTime + 0.01, true); ctStop(); }
+  }, 100);
+  ctRender(); setTimeout(() => $("ctTap")?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
+}
+// metronomo con anticipo: i click si programmano sull'orologio dell'audio, la grafica li segue
+function ctStartTempo() {
+  ctStop(); const c = ac(); c.resume?.();
+  const T = st.ct, prog = CT_PROGS[T.prog] || CT_PROGS[0];
+  const r = CT.run = { kind: "tempo", bpm: Math.max(30, Math.min(200, +T.bpm || 60)), ci: 0, beat: -1, count: -4, lap: 0, next: c.currentTime + 0.15, q: [] };
+  const step = () => {
+    if (CT.run !== r) return;
+    while (r.next < c.currentTime + 0.12) {
+      const t = r.next, cnt = r.count;
+      ctClick(t, cnt < 0 ? cnt === -4 : (cnt % T.beats) === 0);
+      r.q.push({ t, cnt });
+      r.count++; r.next += 60 / r.bpm;
+    }
+    while (r.q.length && r.q[0].t <= c.currentTime + 0.01) {
+      const { cnt } = r.q.shift();
+      if (cnt < 0) { r.beat = -1; }
+      else {
+        r.beat = cnt % T.beats; const ci = Math.floor(cnt / T.beats) % prog.length, lap = Math.floor(cnt / (T.beats * prog.length));
+        if (lap !== r.lap && T.up) { r.lap = lap; r.bpm = Math.min(200, r.bpm + 5); }
+        r.lap = lap;
+        if (ci !== r.ci || r.beat === 0 && cnt === 0) { r.ci = ci; ctRender(); continue; }
+      }
+      $("ctBeats")?.querySelectorAll("i").forEach((d, i) => d.classList.toggle("on", i === r.beat));
+    }
+  };
+  r.tm = setInterval(step, 25); step(); ctRender();
+}
+document.addEventListener("click", e => {
+  const ex = e.target.closest("[data-ctex]");
+  if (ex) { ctStop(); st.ct.ex = ex.dataset.ctex; save(); ctRender(); return; }
+  const b = e.target.closest("[data-ctgo]"); if (!b || !b.closest("#chTrain")) return;
+  const g = b.dataset.ctgo, T = st.ct;
+  if (g === "min") ctStartMin();
+  else if (g === "tempo") ctStartTempo();
+  else if (g === "stop") ctStop();
+  else if (g === "tap" && CT.run?.kind === "min") { CT.run.n++; $("ctCount").textContent = CT.run.n; b.classList.remove("hit"); void b.offsetWidth; b.classList.add("hit"); }
+  else if (g === "memshow") { CT.mem.shown = true; playVoicing(ctInfo(CT.mem.k).midis); ctRender(); }
+  else if (g === "memok" || g === "memno") {
+    const k = CT.mem.k; T.mem[k] = (T.mem[k] || 0) + (g === "memok" ? 1 : -2); CT.mem.tot++; if (g === "memok") CT.mem.ok++;
+    save(); CT.mem.k = ctMemPick(); CT.mem.shown = false; ctRender();
+  }
+});
+document.addEventListener("change", e => {
+  const f = e.target.closest("[data-ct]"); if (!f || !f.closest("#chTrain")) return;
+  const T = st.ct, k = f.dataset.ct;
+  if (k === "up") T.up = f.checked;
+  else if (k === "bpm") T.bpm = Math.max(30, Math.min(200, Math.round(+f.value || 60)));
+  else if (k === "prog" || k === "beats") T[k] = +f.value;
+  else T[k] = f.value;
+  if (k === "set") CT.mem = null;
+  save(); if (CT.run && k !== "up") ctStop(); else ctRender();
+});
+// chi lascia la sezione ferma l'esercizio
+addEventListener("hashchange", () => { if (st.tab !== "chords" || st.chSub !== "train") ctStop(); });
 // ===================== Tonalità: circolo delle quinte e regolo =====================
 const CIRCLE = [["C",0],["G",0],["D",0],["A",0],["E",0],["B",0],["F",1],["D",-1],["A",-1],["E",-1],["B",-1],["F",0]];
 const SHARPS = ["F","C","G","D","A","E","B"], FLATS = ["B","E","A","D","G","C","F"];
@@ -3654,7 +3832,7 @@ function renderAll() {
     library: "I tuoi brani, salvati su questo dispositivo con tratti e accordi.",
     prog: "Scrivi gli accordi della canzone: per ogni accordo vedi quale modo suonare e dove.",
     box: "Tutti i box di un modo o di un arpeggio, colorati per grado, validi in qualsiasi tonalità.",
-    chords: st.chView === "id" ? "Tocca i tasti e scopri il nome dell'accordo." : "Tutti gli accordi e tutti i modi di suonarli.",
+    chords: st.chSub === "train" ? "Cambi più veloci e forme a memoria." : st.chView === "id" ? "Tocca i tasti e scopri il nome dell'accordo." : "Tutti gli accordi e tutti i modi di suonarli.",
     keys: "Il circolo delle quinte e, per ogni tonalità, armatura, accordi, modi e funzioni.",
     ruler: "Un regolo musicale: scegli la tonica e leggi le note di modi, scale e accordi.",
     ear: "Allena l'orecchio per livelli: note, intervalli, scale e modi, accordi, giri.",
@@ -4329,7 +4507,7 @@ const SECTIONS = [
   { id: "player", name: "Player", tabs: ["library", "player"], sub: [["library", "Libreria"], ["player", "Brano"]] },
   { id: "scale", name: "Scale", tabs: ["scale", "keys", "ruler"], sub: [["scale", "Manico"], ["keys", "Tonalità"], ["ruler", "Regolo"]] },
   { id: "modes", name: "Modi", tabs: ["prog", "box"], sub: [["prog", "Sulla progressione"], ["box", "Box e arpeggi"]] },
-  { id: "chords", name: "Accordi", tabs: ["chords"], sub: [["lib", "Libreria"], ["id", "Che accordo è?"]] },
+  { id: "chords", name: "Accordi", tabs: ["chords"], sub: [["lib", "Libreria"], ["id", "Che accordo è?"], ["train", "Allenati"]] },
   { id: "practice", name: "Pratica", tabs: PERSONALE ? ["ear", "tuner", "drill"] : ["ear", "tuner"], sub: PERSONALE ? [["ear", "Orecchio"], ["drill", "Suona"], ["tuner", "Accordatore"]] : [["ear", "Orecchio"], ["tuner", "Accordatore"]] },
 ];
 const secOf = tab => SECTIONS.find(s => s.tabs.includes(tab)) || SECTIONS[1];
@@ -4339,7 +4517,7 @@ function renderNav() {
   $("sideNav").innerHTML = SECTIONS.map(s => item(s, "navitem")).join("");
   $("bottomNav").innerHTML = SECTIONS.map(s => item(s, "bnav")).join("");
   $("secTitle").textContent = sec.name;
-  const subSel = sec.id === "chords" ? (st.chView === "id" ? "id" : "lib") : st.tab;
+  const subSel = sec.id === "chords" ? (st.chSub === "train" ? "train" : st.chView === "id" ? "id" : "lib") : st.tab;
   $("subnav").innerHTML = sec.sub ? sec.sub.map(([v, n]) => `<button role="tab" data-sub="${v}" aria-selected="${v === subSel}">${n}</button>`).join("") : "";
 }
 function goTab(tab) {
@@ -4355,7 +4533,11 @@ document.addEventListener("click", e => {
 });
 $("subnav").addEventListener("click", e => {
   const b = e.target.closest("[data-sub]"); if (!b) return;
-  if (secOf(st.tab).id === "chords") { st.chView = b.dataset.sub === "id" ? "id" : (st.chLib || "caged"); renderAll(); }
+  if (secOf(st.tab).id === "chords") {
+    if (b.dataset.sub === "train") st.chSub = "train";
+    else { st.chSub = null; if (typeof ctStop === "function") ctStop(); st.chView = b.dataset.sub === "id" ? "id" : (st.chLib || "caged"); }
+    save(); renderAll();
+  }
   else goTab(b.dataset.sub);
 });
 $("chView").addEventListener("click", e => { const b = e.target.closest("button"); if (b) st.chLib = b.dataset.v; });
