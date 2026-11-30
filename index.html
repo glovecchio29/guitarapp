@@ -1213,6 +1213,27 @@ svg .zone-num { font: 700 10px var(--font-mono); fill: var(--fg, #e9ecef); text-
 .splash-name { font: 700 22px var(--font-display, var(--font-body)); color: #e9e4da; letter-spacing: .01em; animation: sp-name .45s ease .95s both; }
 @keyframes sp-name { from { opacity: 0; transform: translateY(6px); } }
 @media (prefers-reduced-motion: reduce) { .sp-logo *, .splash-name { animation: none !important; } }
+
+/* Telefono e tablet in verticale, telefono in orizzontale: in alto logo e nome dell'app (la sezione si legge già nella barra) */
+.topbar-brand { display: none; align-items: center; gap: 8px; font: 700 19px var(--font-display, var(--font-body)); color: var(--fg); }
+.topbar-brand svg { flex: none; border-radius: 7px; }
+@media (max-width: 899px), (max-width: 999px) and (max-height: 520px) and (orientation: landscape) {
+  .topbar-brand { display: flex; }
+  .topbar h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+/* Telefono in orizzontale, Scale e Modi: scorrendo verso il manico le barre laterali escono e il manico prende tutta la larghezza */
+.rail-tab { display: none; }
+@media (max-width: 999px) and (max-height: 520px) and (orientation: landscape) {
+  .bottomnav, .dock { transition: transform .25s ease, opacity .25s ease; }
+  main { transition: padding .25s ease; }
+  body.rails-off .bottomnav { transform: translateX(-100%); }
+  body.rails-off .dock { transform: translate(130%, -50%); opacity: 0; pointer-events: none; }
+  body.rails-off main { padding-left: max(14px, env(safe-area-inset-left, 0px)) !important; padding-right: max(14px, env(safe-area-inset-right, 0px)) !important; }
+  body.rails-off .rail-tab:not([hidden]) { display: grid; place-items: center; position: fixed; z-index: 40; top: 50%; transform: translateY(-50%); width: 22px; height: 64px;
+    border: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 92%, transparent); color: var(--fg); font: 700 18px var(--font-body); cursor: pointer; }
+  body.rails-off .rail-tab-l { left: 0; border-left: 0; border-radius: 0 10px 10px 0; }
+  body.rails-off .rail-tab-r { right: 0; border-right: 0; border-radius: 10px 0 0 10px; }
+}
 </style>
 
 <!-- Schermata di avvio animata: la cassa compare, la buca rossa si accende, le corde scendono e vibrano.
@@ -1226,6 +1247,9 @@ svg .zone-num { font: 700 10px var(--font-mono); fill: var(--fg, #e9ecef); text-
   </svg>
   <div class="splash-name">GuitarApp</div>
 </div>
+<!-- telefono in orizzontale, quando le barre laterali sono nascoste: due linguette per farle tornare -->
+<button class="rail-tab rail-tab-l" id="railTabL" type="button" aria-label="Mostra le sezioni" hidden>›</button>
+<button class="rail-tab rail-tab-r" id="railTabR" type="button" aria-label="Mostra i comandi di riproduzione" hidden>‹</button>
 <div class="app">
   <!-- Menu laterale (computer) -->
   <aside class="sidenav" aria-label="Sezioni">
@@ -1240,6 +1264,7 @@ svg .zone-num { font: 700 10px var(--font-mono); fill: var(--fg, #e9ecef); text-
   <main id="main">
     <header class="topbar">
       <div class="topbar-title">
+        <div class="topbar-brand" aria-hidden="true"><svg viewBox="0 0 120 120" width="26" height="26"><rect width="120" height="120" rx="26" fill="#1b1e21"/><path d="M60 6C82 6 96 16 94 34C93 44 86 48 90 56C108 66 110 104 60 114C10 104 12 66 30 56C34 48 27 44 26 34C24 16 38 6 60 6Z" fill="#e9e4da"/><circle cx="60" cy="50" r="22" fill="#e03131"/><rect x="38" y="86" width="44" height="10" rx="3" fill="#1b1e21"/><g stroke="#1b1e21" stroke-width="3.5"><line x1="49" y1="6" x2="49" y2="91"/><line x1="56" y1="6" x2="56" y2="91"/><line x1="64" y1="6" x2="64" y2="91"/><line x1="71" y1="6" x2="71" y2="91"/></g></svg><span class="tb-name">GuitarApp</span></div>
         <h1 id="secTitle">Scale</h1>
         <p class="lede" id="lede"></p>
       </div>
@@ -9308,6 +9333,30 @@ document.addEventListener("change", e => { if (e.target.closest("#btPanel, #ascP
   // aspetto che l'animazione arrivi in fondo (1,45 s da quando è comparsa), qualunque sia il tempo di caricamento
   requestAnimationFrame(() => { const an = sp.querySelector(".splash-name").getAnimations?.()[0], t = an ? +an.currentTime || 0 : 1e9;
     setTimeout(go, quick ? 200 : Math.max(250, 1500 - t)); });
+})();
+
+// telefono in orizzontale, Scale e Modi: scorrendo in giù le barre laterali (sezioni e riproduzione) escono e il manico
+// si allarga; scorrendo in su, tornando in cima o toccando una linguetta sul bordo, tornano.
+(function railsAuto() {
+  const LAND = matchMedia("(max-width: 999px) and (max-height: 520px) and (orientation: landscape)");
+  const on = () => LAND.matches && ["scale", "prog"].includes(st.tab);
+  let lastY = scrollY, acc = 0;
+  const set = off => {
+    off = !!off && on();
+    if (document.body.classList.contains("rails-off") === off) return;
+    document.body.classList.toggle("rails-off", off);
+    $("railTabL").hidden = !off; $("railTabR").hidden = !off || $("dock").hidden;
+  };
+  addEventListener("scroll", () => {
+    const y = scrollY, d = y - lastY; lastY = y;
+    if (!on()) { set(false); return; }
+    if (y < 30) { acc = 0; set(false); return; }
+    acc = Math.sign(d) === Math.sign(acc) ? acc + d : d;
+    if (acc > 40) set(true); else if (acc < -60) set(false);
+  }, { passive: true });
+  ["railTabL", "railTabR"].forEach(id => $(id).addEventListener("click", () => { acc = 0; set(false); }));
+  LAND.addEventListener("change", () => set(false));
+  addEventListener("hashchange", () => set(false));
 })();
 // ===================== Sblocco di Fretroot (acquisto una tantum su Google Play) =====================
 // Versione personale: tutto sbloccato. Fretroot gratis: le parti della tabella in PIANO_RELEASE.md restano bloccate
