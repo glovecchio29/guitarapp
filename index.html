@@ -128,6 +128,10 @@ input[type="text"] { font-family: var(--font-mono); font-size: 16px; padding: 10
 .pos-label { font-family: var(--font-mono); font-size: 13px; color: var(--muted); }
 .board-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 10px; }
 .board-wrap svg { display: block; }
+.strnames { position: sticky; left: 0; width: 30px; pointer-events: none; z-index: 1;
+  background: linear-gradient(90deg, var(--surface) 70%, transparent); }
+.strnames.right { left: auto; right: 0; margin-left: auto; background: linear-gradient(270deg, var(--surface) 70%, transparent); }
+.strnames span { position: absolute; left: 0; width: 26px; transform: translateY(-50%); text-align: center; font: 700 12px var(--font-mono); color: var(--muted); }
 .board-wrap.vert { overflow-x: hidden; overflow-y: auto; max-height: min(72vh, 640px); overscroll-behavior: contain; }
 .board-wrap.vert svg { margin: 0 auto; }
 .hint { font-size: 13px; color: var(--muted); margin: 0; max-width: 75ch; }
@@ -777,6 +781,29 @@ details.explain[open] > summary { margin-bottom: 10px; }
   body.has-dock main { padding-right: calc(112px + env(safe-area-inset-right, 0px)) !important; }
   body.has-dock[data-tab="player"] main { padding-right: calc(160px + env(safe-area-inset-right, 0px)) !important; }
 }
+/* Schermo largo (menu laterale): il lettore sta nel menu a sinistra, sotto le sezioni, e non copre più il contenuto */
+@media (min-width: 900px) and (not ((max-width: 999px) and (max-height: 520px) and (orientation: landscape))) {
+  .dock { position: fixed; left: 12px; bottom: 76px; width: 192px; margin: 0; padding: 10px 8px; gap: 8px; flex-direction: column; flex-wrap: nowrap; align-items: stretch; box-shadow: none; z-index: 31; }
+  .dock .dk-grp { justify-content: center; gap: 4px; }
+  .dock .dk-step { min-width: 34px; padding: 0 4px; }
+  .dock .dk-play, .dock .dk-btn { width: 100%; padding: 0 10px; }
+  .dock[data-for="player"] .dk-tr { flex-wrap: wrap; }
+  .dock[data-for="player"] .dk-tr .dk-play { order: -1; flex-basis: 100%; }
+  .dock .dk-ctl { display: flex; align-items: center; justify-content: center; gap: 8px; height: auto; min-height: 44px; }
+  .dock .lg { display: inline; } .dock .sm { display: none; }
+}
+/* telefono e tablet in verticale: i campi su cui si scrive non finiscono sotto il lettore */
+@media (max-width: 899px) { html:has(body.has-dock) { scroll-padding-bottom: 150px; } }
+/* Schermi touch: ogni comando almeno ~42 px, perché si preme con un dito (le etichette degli interruttori contano come area da toccare) */
+@media (pointer: coarse) {
+  .btn, .seg button, .subnav button, select, .bpm-in { min-height: 42px; }
+  .btn.icon, .help-btn { min-width: 42px; min-height: 42px; }
+  .help-btn.inline { min-width: 34px; min-height: 34px; }
+  .check, .tu-auto { min-height: 44px; }
+  .tu-auto input { width: 22px; height: 22px; }
+  .mbt { min-height: 40px; }
+  .chord-btn { min-height: 40px; min-width: 44px; }
+}
 .is-empty { display: none !important; }
 @media (min-width: 900px) { .ear-levels { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 16px 20px; } }
 svg .mute-x { fill: var(--muted); font: 700 15px var(--font-body); text-anchor: middle; dominant-baseline: central; }
@@ -903,6 +930,10 @@ details.more > summary::-webkit-details-marker { display: none; }
 .more-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; display: grid; gap: 6px; padding: 8px; min-width: 220px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
 .more-menu .btn { justify-content: flex-start; width: 100%; }
 .pl-sheet { position: fixed; z-index: 60; top: 70px; right: 24px; width: min(560px, calc(100vw - 48px)); max-height: calc(100vh - 100px); overflow: auto; display: grid; gap: 14px; }
+/* play, pausa, avanti e indietro anche dentro il pannello Controlli: restano in cima mentre si scorre */
+.pl-sheet-tr { position: sticky; top: -16px; z-index: 2; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 14px; margin: -4px -6px 0; padding: 8px 6px;
+  background: color-mix(in srgb, var(--surface) 94%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+.pl-sheet-time { font: 600 14px var(--font-body); color: var(--muted); font-variant-numeric: tabular-nums; }
 .pl-sheet .pl-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
 .pl-sheet > section, .pl-sheet .pl-grid > section { border: 1px solid var(--line); box-shadow: none; }
 .dk-ctl { display: inline-flex; align-items: center; gap: 8px; padding: 0 12px; }
@@ -1103,7 +1134,8 @@ svg .zone-slide { fill: none; stroke: currentColor; color: var(--fg, #e9ecef); s
 .sj-bar .sj-style { flex-direction: row; align-items: center; gap: 6px; } .sj-bar .sj-style select { width: auto; }
 .sj-bar .hint { margin: 0; }
 #sjPlay.on { background: var(--fg); color: var(--bg); border-color: var(--fg); }
-@media (max-width: 599px) { #zoneDraw, #handEdit2 { display: none !important; } #posLabel { min-width: 0; max-width: 30vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }   /* sul telefono si usa "Segna sul manico" nel pannello delle zone */
+@media (max-width: 599px) { #zoneDraw, #handEdit2 { display: none !important; } #posLabel { flex: 1 1 0; min-width: 0; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .board-head .grp:has(#view) { width: 100%; min-width: 0; } #view button { padding-inline: 10px; } }   /* sul telefono si usa "Segna sul manico" nel pannello delle zone */
 .board-wrap.zone-drawing svg { user-select: none; }
 svg .zone-draft { fill: var(--fg, #e9ecef); fill-opacity: .12; stroke: var(--fg, #e9ecef); stroke-width: 2; stroke-dasharray: 6 4; pointer-events: none; }
 .zone-draw-hint { margin: 6px 0 0; }
@@ -1583,7 +1615,7 @@ svg .zone-num { font: 700 10px var(--font-mono); fill: var(--fg, #e9ecef); text-
           <label class="check"><span class="label">BPM</span><input class="bpm-in" type="number" min="40" max="240" step="5" inputmode="numeric" aria-label="Tempo in BPM"></label>
         </div>
         <div class="grp">
-          <div class="seg" id="view" aria-label="Vista"><button data-v="board">Manico</button><button data-v="row">Box in fila</button></div>
+          <div class="seg" id="view" aria-label="Vista"><button data-v="board">Intero</button><button data-v="row">Box in fila</button></div>
           <button class="btn icon" id="prev" aria-label="Precedente">‹</button>
           <span class="pos-label" id="posLabel"></span>
           <button class="btn icon" id="next" aria-label="Successivo">›</button>
@@ -3322,6 +3354,10 @@ function renderMinis(cfg) {
 // Il manico si disegna in coordinate "lungo il manico" (u) e "tra le corde" (v).
 // Orizzontale: u → x, v → y. Verticale (telefono in piedi): u → y, v → x, con la 6ª corda a sinistra come in un diagramma.
 window.matchMedia("(max-width: 599px) and (orientation: portrait)").addEventListener("change", () => renderAll());
+// il manico orizzontale si adatta alla larghezza: si ridisegna quando lo spazio cambia (rotazione, finestra ridimensionata)
+(() => { let lastW = 0, tm = 0;
+  new ResizeObserver(es => { const w = Math.round(es[0].contentRect.width); if (!w || Math.abs(w - lastW) < 24) return;
+    const first = !lastW; lastW = w; if (first) return; clearTimeout(tm); tm = setTimeout(renderAll, 150); }).observe($("boardWrap")); })();
 const boardVertical = () => st.phoneBoard !== "h" && window.matchMedia("(max-width: 599px) and (orientation: portrait)").matches;
 function renderBoard(cfg, wrapId = "boardWrap", svgId = "board") {
   const tun = tuningObj(), maxF = +st.frets, vert = boardVertical();
@@ -3332,10 +3368,12 @@ function renderBoard(cfg, wrapId = "boardWrap", svgId = "board") {
   const inPos = cfg.hand ? new Set(cfg.hand.map(n => n.s + ":" + n.f)) : cfg.zones ? new Set(cfg.zones.flatMap(z => z.notes.map(n => n.s + ":" + n.f))) : cfg.pos ? new Set((cfg.shapeOnly ? cfg.pos.notes : bookBox(cfg).notes).map(n => n.s + ":" + n.f)) : null;
   const altPos = cfg.pos && !cfg.shapeOnly ? bookBox(cfg).alt : null;
   const nS = tun.midi.length, labelW = 30, openW = vert ? 46 : 42, x0 = labelW + openW, right = 18;
-  const step = vert ? 64 : 46, U = Math.max(vert ? 0 : 880, x0 + maxF * step + right), L = U - x0 - right;
-  const realMax = 1 - Math.pow(2, -maxF / 12);
-  const fx = n => x0 + L * (0.55 * ((1 - Math.pow(2, -n / 12)) / realMax) + 0.45 * (n / maxF));
-  const wrapW = $(wrapId).clientWidth || 340;
+  const step = vert ? 64 : 46, natural = x0 + maxF * step + right, wrapW = $(wrapId).clientWidth || 340;
+  // orizzontale: se lo spazio basta con tasti un po' più stretti, il manico entra tutto senza scorrere (tablet, PC piccoli)
+  const fit = !vert && wrapW < natural && wrapW >= x0 + right + maxF * 27;
+  const U = vert ? natural : fit ? wrapW : wrapW >= natural ? Math.max(natural, Math.min(880, wrapW)) : natural, L = U - x0 - right;
+  const realMax = 1 - Math.pow(2, -maxF / 12), geo = fit ? 0.3 : 0.55;   // stretto: tasti più regolari, così gli ultimi restano leggibili
+  const fx = n => x0 + L * (geo * ((1 - Math.pow(2, -n / 12)) / realMax) + (1 - geo) * (n / maxF));
   const land = window.matchMedia("(max-width: 999px) and (max-height: 520px) and (orientation: landscape)").matches;
   const gap = vert ? Math.max(40, Math.min(58, (wrapW - 64) / (nS - 1))) : land ? 29 : 34, top = 22, bottom = top + gap * (nS - 1), V = bottom + (vert ? 40 : land ? 40 : 50);
   const sy = s => top + (nS - 1 - s) * gap;
@@ -3346,7 +3384,7 @@ function renderBoard(cfg, wrapId = "boardWrap", svgId = "board") {
     return `<rect x="${Math.min(a, c).toFixed(1)}" y="${Math.min(b, d).toFixed(1)}" width="${Math.abs(c - a).toFixed(1)}" height="${Math.abs(d - b).toFixed(1)}" ${attrs}/>`; };
   const at = (u, v) => P(u, v).map(x => x.toFixed(1));
   const noteU = f => f === 0 ? x0 - openW / 2 : (fx(f - 1) + fx(f)) / 2;
-  const W = vert ? V : U, H = vert ? U : V, R = vert ? 15 : 13;
+  const W = vert ? V : U, H = vert ? U : V, R = vert ? 15 : fit ? 12 : 13;
 
   let h = `<svg id="${svgId}" class="${vert ? "vert" : ""}" xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Manico con le note">`;
   h += `<defs><linearGradient id="wood" x1="0" y1="0" x2="${vert ? 1 : 0}" y2="${vert ? 0 : 1}"><stop offset="0" stop-color="var(--wood-1)"/><stop offset="1" stop-color="var(--wood-2)"/></linearGradient></defs>`;
@@ -3410,6 +3448,8 @@ function renderBoard(cfg, wrapId = "boardWrap", svgId = "board") {
   }
   if (cfg.shapeOnly && cfg.pos?.mute) cfg.pos.mute.forEach((m, s) => { if (!m) return; const [x, y] = at(x0 - openW / 2, sy(s)); h += `<text class="mute-x" x="${x}" y="${y}">×</text>`; });
   h += "</svg>";
+  // manico che scorre di lato: i nomi delle corde restano fermi sul bordo, sopra le note
+  if (!vert && U > wrapW + 4) h += `<div class="strnames${st.lefty ? " right" : ""}" style="height:${V}px;margin-top:-${V}px">${tun.names.map((nm, s) => `<span style="top:${sy(s)}px">${nm}</span>`).join("")}</div>`;
   const wrap = $(wrapId); wrap.innerHTML = h; wrap.classList.toggle("vert", vert);
   wrap._geo = { at, noteU, sy, R, midi: tun.midi, maxF, pos: cfg.pos && !cfg.shapeOnly ? cfg.pos : null, rect, gap, nS, fx, x0, openW, top,
     // dal punto dell'SVG a (tasto, corda): l'inverso di P
@@ -4437,6 +4477,8 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && document.b
 
 // Lettore compatto: i pulsanti richiamano quelli che già esistono (stessa logica, un solo posto da toccare).
 const DOCK_SEL = { rateDown: '[aria-label="Velocità"] [data-rate="-1"]', rateUp: '[aria-label="Velocità"] [data-rate="1"]', semiDown: '#plPitchPanel [data-semi="-1"]', semiUp: '#plPitchPanel [data-semi="1"]' };
+// comandi di riproduzione del Player: gli stessi nel lettore in basso e in cima al pannello Controlli
+const DOCK_TR = `<button class="dk-step" data-proxy="plStart" aria-label="Torna all'inizio del tratto"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14"/><path d="M18 6l-9 6 9 6z" fill="currentColor"/></svg></button><button class="dk-step" data-proxy="plBack" aria-label="Indietro di 5 secondi">−5</button><button class="dk-play" data-proxy="plPlay"></button><button class="dk-step" data-proxy="plFwd" aria-label="Avanti di 5 secondi">+5</button><button class="dk-step" data-proxy="plLoop" aria-label="Ripeti il tratto"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 13.7-5.7L20 8"/><path d="M20 4v4h-4"/><path d="M20 12a8 8 0 0 1-13.7 5.7L4 16"/><path d="M4 20v-4h4"/></svg></button>`;
 function dockRender() {
   const d = $("dock"); if (!d) return;
   const key = st.tab === "player" ? (PL.audio ? "player" : "") : ["scale", "prog"].includes(st.tab) ? st.tab : "";
@@ -4446,18 +4488,18 @@ function dockRender() {
     d.dataset.for = key;
     const bpm = `<div class="dk-grp" role="group" aria-label="Tempo"><button class="dk-step" data-bpm="-5" aria-label="Più lento">−</button><span class="dk-val"><b id="dkBpm"></b><small>BPM</small></span><button class="dk-step" data-bpm="5" aria-label="Più veloce">+</button></div>`;
     d.innerHTML = key === "player"
-      ? `<div class="dk-grp dk-tr"><button class="dk-step" data-proxy="plStart" aria-label="Torna all'inizio del tratto"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14"/><path d="M18 6l-9 6 9 6z" fill="currentColor"/></svg></button><button class="dk-step" data-proxy="plBack" aria-label="Indietro di 5 secondi">−5</button><button class="dk-play" data-proxy="plPlay"></button><button class="dk-step" data-proxy="plFwd" aria-label="Avanti di 5 secondi">+5</button><button class="dk-step" data-proxy="plLoop" aria-label="Ripeti il tratto"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 13.7-5.7L20 8"/><path d="M20 4v4h-4"/><path d="M20 12a8 8 0 0 1-13.7 5.7L4 16"/><path d="M4 20v-4h4"/></svg></button></div>
+      ? `<div class="dk-grp dk-tr">${DOCK_TR}</div>
          <button class="dk-btn dk-ctl" data-sheet="1" aria-label="Controlli: velocità, tonalità, tratti, tracce"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span class="dk-ctl-txt"><b id="dkRate"></b><small id="dkSemi"></small></span></button>`
       : `<button class="dk-play" data-proxy="play"></button>${key === "prog" ? `<button class="dk-btn" data-proxy="playMode"></button>` : ""}${bpm}${key === "prog" ? `<button class="dk-btn dk-more" data-goto="btPanel">Ritmo e suoni</button>` : ""}`;
   }
   dockSync();
 }
 function dockSync() {
-  const d = $("dock"); if (!d || d.hidden) return;
+  const d = $("dock"); if (!d) return;
   // si scrive solo se cambia qualcosa: l'osservatore delle modifiche non deve rincorrersi da solo
   const txt = (el, v) => { if (el && el.textContent !== String(v)) el.textContent = v; };
   const att = (el, k, v) => { if (v == null) { if (el.hasAttribute(k)) el.removeAttribute(k); } else if (el.getAttribute(k) !== v) el.setAttribute(k, v); };
-  d.querySelectorAll("[data-proxy]").forEach(b => {
+  document.querySelectorAll("#dock [data-proxy], #plSheetTr [data-proxy]").forEach(b => {
     const o = $(b.dataset.proxy); if (!o) return;
     if ((b.classList.contains("dk-play") || b.classList.contains("dk-btn")) && b.dataset.proxy !== "plPlay") {
       const lg = o.textContent, sm = o.dataset.short || lg;
@@ -4467,11 +4509,13 @@ function dockSync() {
     att(b, "aria-pressed", o.getAttribute("aria-pressed"));
     if (b.disabled !== o.disabled) b.disabled = o.disabled;
   });
+  if ($("plSheetTime")) txt($("plSheetTime"), $("plCur").textContent + " / " + $("plDur").textContent);
+  if (d.hidden) return;
   txt($("dkBpm"), st.bpm);
   if ($("dkRate")) txt($("dkRate"), $("plRateVal").textContent);
   if ($("dkSemi")) { const v = $("plSemiVal").textContent; txt($("dkSemi"), v === "0" ? "tonalità orig." : v + " semit."); }
 }
-$("dock").addEventListener("click", e => {
+function dockClick(e) {
   const b = e.target.closest("button"); if (!b) return;
   if (b.dataset.proxy) $(b.dataset.proxy)?.click();
   if (b.dataset.sel) document.querySelector(DOCK_SEL[b.dataset.sel])?.click();
@@ -4479,7 +4523,8 @@ $("dock").addEventListener("click", e => {
   if (b.dataset.goto) { const t = $(b.dataset.goto); t?.scrollIntoView({ behavior: "smooth", block: "start" }); }
   if (b.dataset.sheet) plSheetOpen(true);
   setTimeout(dockSync, 0);
-});
+}
+$("dock").addEventListener("click", dockClick);
 // tiene il lettore allineato ai pulsanti originali
 new MutationObserver(() => dockSync()).observe(document.getElementById("main"), { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["aria-pressed", "disabled", "aria-label"] });
 
@@ -7149,17 +7194,20 @@ function plNowMini() {
 // pannello Controlli: velocità, tonalità, tratti da ripetere, tracce
 (function plSheetBuild() {
   const sh = document.createElement("aside"); sh.className = "panel pl-sheet"; sh.id = "plSheet"; sh.setAttribute("role", "dialog"); sh.setAttribute("aria-label", "Controlli del brano"); sh.hidden = true;
-  sh.innerHTML = `<div class="ctx-head"><h2>Controlli del brano</h2><button class="btn" id="plSheetDone" type="button">Fatto</button></div>`;
+  sh.innerHTML = `<div class="ctx-head"><h2>Controlli del brano</h2><button class="btn" id="plSheetDone" type="button">Fatto</button></div>
+    <div class="pl-sheet-tr" id="plSheetTr" role="group" aria-label="Riproduzione"><div class="dk-grp dk-tr">${DOCK_TR}</div><span class="pl-sheet-time" id="plSheetTime"></span></div>`;
   const grid = document.querySelector("#plMain .pl-grid"), ab = document.querySelector('#plMain section[aria-label="Tratti da ripetere"]'), tr = document.querySelector('#plMain section[aria-label="Tracce"]');
   [grid, ab, tr].forEach(el => el && sh.append(el));
   const bg = document.createElement("div"); bg.className = "sheet-bg"; bg.id = "plSheetBg"; bg.hidden = true;
   $("plMain").after(sh, bg);
   $("plSheetDone").addEventListener("click", () => plSheetOpen(false));
+  $("plSheetTr").addEventListener("click", dockClick);
   bg.addEventListener("click", () => plSheetOpen(false));
   document.addEventListener("keydown", e => { if (e.key === "Escape" && !sh.hidden) plSheetOpen(false); });
 })();
 function plSheetOpen(open) {
   $("plSheet").hidden = !open; $("plSheetBg").hidden = !open; document.body.classList.toggle("sheet-open", !!open);
+  if (open) dockSync();
   if (open) setTimeout(() => $("plSheet").querySelector("button, input")?.focus(), 30);
 }
 // "Prepara il brano": all'apertura gli accordi e poi le pennate si ricavano da soli; voce e tab si aggiungono da qui
