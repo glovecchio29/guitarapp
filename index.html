@@ -1043,12 +1043,6 @@ details.more > summary::-webkit-details-marker { display: none; }
 .rl-credit { margin-top: 10px; } .rl-credit a { color: var(--fg); }
 .tb-paste { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }
 .tb-paste textarea { width: 100%; box-sizing: border-box; font: 13px/1.35 ui-monospace, "Cascadia Mono", Consolas, monospace; white-space: pre; overflow-x: auto; resize: vertical; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
-/* tratto da ripetere, sotto la forma d'onda */
-.pl-ab { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
-.pl-ab-lab { font-weight: 600; font-size: 14px; margin-right: 4px; }
-@media (max-width: 599px) { .pl-ab-lab { flex-basis: 100%; text-align: center; margin: 0; } }
-.pl-ab .btn { font-variant-numeric: tabular-nums; }
-#plSections:empty { display: none; }
 .tb-offscreen { position: absolute !important; left: -10000px !important; width: 900px !important; height: 300px !important; overflow: hidden !important; visibility: hidden; }
 .tb-pdf { position: relative; isolation: isolate; max-height: 72vh; overflow: auto; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: #8d939a; overscroll-behavior: contain; display: grid; gap: 8px; justify-content: center; }
 .tb-pg { position: relative; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.3); cursor: pointer; }
@@ -1258,15 +1252,7 @@ svg .zone-num { font: 700 10px var(--font-mono); fill: var(--fg, #e9ecef); text-
           <button class="tbtn" id="plLoop" aria-pressed="false" aria-label="Ripeti il tratto"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 13.7-5.7L20 8"/><path d="M20 4v4h-4"/><path d="M20 12a8 8 0 0 1-13.7 5.7L4 16"/><path d="M4 20v-4h4"/></svg></button>
         </div>
         <p class="hint center" id="plWaveHint">Tocca per spostarti · trascina per scegliere un tratto da ripetere <button class="btn icon help-btn inline" type="button" data-help aria-label="Come funziona" aria-expanded="false">?</button></p>
-        <p class="hint center help">Col mouse trascina sulla forma d'onda; col dito tieni premuto un attimo e poi trascina. Oppure, mentre ascolti, premi A all'inizio del passaggio e B alla fine: il tratto si ripete da solo.</p>
-        <!-- tratto da ripetere: sotto la forma d'onda, dove lo si sceglie -->
-        <div class="pl-ab" id="plAB" role="group" aria-label="Tratto da ripetere">
-          <span class="pl-ab-lab">Ripeti un tratto</span>
-          <button class="btn" id="plSetA" title="Inizio del tratto: premi mentre ascolti">A <span class="muted" id="plAval">–</span></button>
-          <button class="btn" id="plSetB" title="Fine del tratto: premi mentre ascolti">B <span class="muted" id="plBval">–</span></button>
-          <button class="btn primary" id="plSave" disabled>Salva</button>
-        </div>
-        <div class="sections" id="plSections"></div>
+        <p class="hint center help">Col mouse trascina sulla forma d'onda; col dito tieni premuto un attimo e poi trascina. Il tratto si ripete da solo; per toglierlo premi "Togli tratto".</p>
       </section>
 
       <div class="seg pl-modes" id="plModes" role="tablist" aria-label="Cosa fare con il brano">
@@ -4828,8 +4814,6 @@ function plUpdate() {
   const hasAB = PL.A != null && PL.B != null;
   $("plLoop").setAttribute("aria-pressed", String(PL.loop && hasAB)); $("plLoop").disabled = !hasAB;
   plClearBtn();
-  $("plAval").textContent = PL.A != null ? fmtT2(PL.A) : "–"; $("plBval").textContent = PL.B != null ? fmtT2(PL.B) : "–";   // al decimo di secondo
-  $("plSave").disabled = !hasAB;
   $("plRate").value = String(st.plRate); $("plRateVal").textContent = st.plRate + "%";
   plChordsLive(); stTick(); tbPos();
   plDraw();
@@ -4848,15 +4832,8 @@ function plPlay() {
   a.play().then(() => { cancelAnimationFrame(PL.raf); plTick(); }).catch(() => {});
 }
 function plPause() { if (PL.audio) PL.audio.pause(); cancelAnimationFrame(PL.raf); plUpdate(); }
-function plSaveSections() { try { localStorage.setItem(PL.key, JSON.stringify(PL.sections)); } catch (e) {} libUpdate(PL.libId, { nSec: PL.sections.length }); }
-function plRenderSections() {
-  $("plSections").innerHTML = PL.sections.length ? PL.sections.map((s, i) => `<div class="sec-row${i === PL.active ? " on" : ""}" data-i="${i}">
-      <button class="btn icon" data-act="loop" aria-label="Ripeti ${s.name}">▶</button>
-      <input type="text" value="${s.name.replace(/"/g, "&quot;")}" aria-label="Nome del tratto" data-act="name">
-      <span class="muted">${fmtT(s.a)}–${fmtT(s.b)}</span>
-      <button class="btn icon" data-act="del" aria-label="Elimina ${s.name}">✕</button></div>`).join("")
-    : "";   // nessun tratto salvato: la riga "Ripeti un tratto" sopra basta a spiegare
-}
+// i tratti salvati non hanno più un elenco sotto la forma d'onda: il tratto si sceglie trascinando e si vede accanto al minutaggio
+function plRenderSections() {}
 $("plFile").addEventListener("change", e => { libAdd([...e.target.files], true); e.target.value = ""; });
 const drop = $("plDrop");
 ["dragenter", "dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.querySelector(".drop").classList.add("over"); }));
@@ -4867,28 +4844,6 @@ $("plBack").addEventListener("click", () => { if (PL.audio) { PL.audio.currentTi
 $("plFwd").addEventListener("click", () => { if (PL.audio) { PL.audio.currentTime = Math.min(PL.audio.duration || 0, PL.audio.currentTime + 5); plUpdate(); } });
 $("plStart").addEventListener("click", () => { if (PL.audio) { PL.audio.currentTime = PL.A ?? 0; plUpdate(); } });
 $("plLoop").addEventListener("click", () => { PL.loop = !PL.loop; plUpdate(); });
-$("plSetA").addEventListener("click", () => { if (!PL.audio) return; plOfferUndo({ A: PL.A, B: PL.B, loop: PL.loop, active: PL.active }); PL.A = PL.audio.currentTime; if (PL.B != null && PL.B <= PL.A) PL.B = null; PL.active = -1; PL.loop = PL.B != null; plUpdate(); plRenderSections(); });
-$("plSetB").addEventListener("click", () => {
-  if (!PL.audio) return; const t = PL.audio.currentTime; plOfferUndo({ A: PL.A, B: PL.B, loop: PL.loop, active: PL.active });
-  if (PL.A == null || t <= PL.A) { PL.B = t; PL.A = Math.max(0, t - 5); } else PL.B = t;
-  PL.loop = true; PL.active = -1; plUpdate(); plRenderSections();
-});
-$("plSave").addEventListener("click", () => {
-  if (PL.A == null || PL.B == null) return;
-  PL.sections.push({ name: `Tratto ${PL.sections.length + 1}`, a: PL.A, b: PL.B }); PL.active = PL.sections.length - 1;
-  PL.sections.sort((x, y) => x.a - y.a); PL.active = PL.sections.findIndex(s => s.a === PL.A && s.b === PL.B);
-  plSaveSections(); plRenderSections(); plUpdate();
-});
-$("plSections").addEventListener("click", e => {
-  const b = e.target.closest("button[data-act]"); if (!b) return;
-  const i = +b.closest(".sec-row").dataset.i, s = PL.sections[i];
-  if (b.dataset.act === "del") { PL.sections.splice(i, 1); if (PL.active === i) PL.active = -1; plSaveSections(); plRenderSections(); return; }
-  PL.A = s.a; PL.B = s.b; PL.loop = true; PL.active = i; PL.audio.currentTime = s.a; plRenderSections(); plPlay();
-});
-$("plSections").addEventListener("change", e => {
-  if (e.target.dataset.act !== "name") return;
-  const i = +e.target.closest(".sec-row").dataset.i; PL.sections[i].name = e.target.value.trim() || PL.sections[i].name; plSaveSections();
-});
 const setRate = v => { st.plRate = Math.max(50, Math.min(125, Math.round(v))); if (PL.audio) PL.audio.playbackRate = st.plRate / 100; if (PL.libId) libUpdate(PL.libId, { rate: st.plRate }); save(); plUpdate(); };
 $("plRate").addEventListener("input", e => setRate(+e.target.value));
 document.querySelector('[aria-label="Velocità"]').addEventListener("click", e => {
