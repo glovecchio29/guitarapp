@@ -804,6 +804,15 @@ details.explain[open] > summary { margin-bottom: 10px; }
   .mbt { min-height: 40px; }
   .chord-btn { min-height: 40px; min-width: 44px; }
 }
+/* riquadri richiudibili (Base ritmica, Suona e ascolta nella scheda Modi): solo sul telefono e tablet in verticale */
+.fold-btn, .fold-sum { display: none; }
+@media (max-width: 899px) {
+  body[data-tab="prog"] .foldable .fold-btn { display: inline-grid; place-items: center; margin-left: 4px; }
+  body[data-tab="prog"] .foldable .fold-sum { display: inline; flex: 1 1 auto; min-width: 0; color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body[data-tab="prog"] .foldable.folded > :not(.board-head):not(.asc-head) { display: none !important; }
+  body[data-tab="prog"] .foldable.folded .board-head, body[data-tab="prog"] .foldable.folded .asc-head { flex-wrap: nowrap; }
+  body[data-tab="prog"] .foldable.folded .board-head .check { display: none; }
+}
 .is-empty { display: none !important; }
 @media (min-width: 900px) { .ear-levels { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 16px 20px; } }
 svg .mute-x { fill: var(--muted); font: 700 15px var(--font-body); text-anchor: middle; dominant-baseline: central; }
@@ -1033,6 +1042,15 @@ details.more > summary::-webkit-details-marker { display: none; }
 .rl-credit { margin-top: 10px; } .rl-credit a { color: var(--fg); }
 .tb-paste { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }
 .tb-paste textarea { width: 100%; box-sizing: border-box; font: 13px/1.35 ui-monospace, "Cascadia Mono", Consolas, monospace; white-space: pre; overflow-x: auto; resize: vertical; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+/* tratto da ripetere, sotto la forma d'onda */
+.pl-ab { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+.pl-ab-lab { font-weight: 600; font-size: 14px; margin-right: 4px; }
+@media (max-width: 599px) { .pl-ab-lab { flex-basis: 100%; text-align: center; margin: 0; } }
+.pl-ab .btn { font-variant-numeric: tabular-nums; }
+.pl-ab-more { flex-basis: 100%; text-align: center; }
+.pl-ab-more summary { cursor: pointer; color: var(--muted); font-size: 13px; display: inline-block; padding: 6px 8px; }
+.pl-ab-more[open] .ab-exact { justify-content: center; margin-top: 6px; text-align: left; }
+#plSections:empty { display: none; }
 .ab-exact { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 14px; margin-bottom: 10px; }
 .ab-exact .field { flex-direction: column; gap: 4px; }
 .ab-exact input { width: 110px; font-variant-numeric: tabular-nums; }
@@ -1247,7 +1265,22 @@ svg .zone-num { font: 700 10px var(--font-mono); fill: var(--fg, #e9ecef); text-
           <button class="tbtn" id="plLoop" aria-pressed="false" aria-label="Ripeti il tratto"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 13.7-5.7L20 8"/><path d="M20 4v4h-4"/><path d="M20 12a8 8 0 0 1-13.7 5.7L4 16"/><path d="M4 20v-4h4"/></svg></button>
         </div>
         <p class="hint center" id="plWaveHint">Tocca per spostarti · trascina per scegliere un tratto da ripetere <button class="btn icon help-btn inline" type="button" data-help aria-label="Come funziona" aria-expanded="false">?</button></p>
-        <p class="hint center help">Col mouse trascina sulla forma d'onda; col dito tieni premuto un attimo e poi trascina. Puoi anche usare A e B (in Controlli → Tratti da ripetere) mentre ascolti.</p>
+        <p class="hint center help">Col mouse trascina sulla forma d'onda; col dito tieni premuto un attimo e poi trascina. Oppure, mentre ascolti, premi A all'inizio del passaggio e B alla fine: il tratto si ripete da solo.</p>
+        <!-- tratto da ripetere: sotto la forma d'onda, dove lo si sceglie -->
+        <div class="pl-ab" id="plAB" role="group" aria-label="Tratto da ripetere">
+          <span class="pl-ab-lab">Ripeti un tratto</span>
+          <button class="btn" id="plSetA" title="Inizio del tratto: premi mentre ascolti">A <span class="muted" id="plAval">–</span></button>
+          <button class="btn" id="plSetB" title="Fine del tratto: premi mentre ascolti">B <span class="muted" id="plBval">–</span></button>
+          <button class="btn primary" id="plSave" disabled>Salva</button>
+          <details class="pl-ab-more"><summary>Tempi precisi</summary>
+            <div class="ab-exact">
+              <label class="field"><span class="label">Inizio A</span><input id="plAin" type="text" inputmode="decimal" autocomplete="off" placeholder="1:23,4"></label>
+              <label class="field"><span class="label">Fine B</span><input id="plBin" type="text" inputmode="decimal" autocomplete="off" placeholder="1:31,0"></label>
+              <p class="hint">Minuti e secondi (1:23,4) o solo secondi (83,4), poi Invio.</p>
+            </div>
+          </details>
+        </div>
+        <div class="sections" id="plSections"></div>
       </section>
 
       <div class="seg pl-modes" id="plModes" role="tablist" aria-label="Cosa fare con il brano">
@@ -1443,22 +1476,6 @@ svg .zone-num { font: 700 10px var(--font-mono); fill: var(--fg, #e9ecef); text-
         </section>
       </div>
 
-      <section class="panel" aria-label="Tratti da ripetere">
-        <div class="card-head">
-          <h2>Tratti da ripetere</h2>
-          <div class="grp">
-            <button class="btn" id="plSetA">A <span class="muted" id="plAval">–</span></button>
-            <button class="btn" id="plSetB">B <span class="muted" id="plBval">–</span></button>
-            <button class="btn primary" id="plSave" disabled>Salva tratto</button>
-          </div>
-        </div>
-        <div class="ab-exact">
-          <label class="field"><span class="label">Inizio A</span><input id="plAin" type="text" inputmode="decimal" autocomplete="off" placeholder="1:23,4"></label>
-          <label class="field"><span class="label">Fine B</span><input id="plBin" type="text" inputmode="decimal" autocomplete="off" placeholder="1:31,0"></label>
-          <p class="hint">Per un tratto preciso scrivi minuti e secondi (1:23,4) o solo i secondi (83,4), poi Invio.</p>
-        </div>
-        <div class="sections" id="plSections"></div>
-      </section>
 
       <section class="panel" aria-label="Tracce" id="plTracks">
         <div class="card-head"><h2>Tracce</h2><button class="btn icon help-btn" type="button" data-help aria-label="Come funziona" aria-expanded="false">?</button></div>
@@ -4497,7 +4514,7 @@ function dockRender() {
     const bpm = `<div class="dk-grp" role="group" aria-label="Tempo"><button class="dk-step" data-bpm="-5" aria-label="Più lento">−</button><span class="dk-val"><b id="dkBpm"></b><small>BPM</small></span><button class="dk-step" data-bpm="5" aria-label="Più veloce">+</button></div>`;
     d.innerHTML = key === "player"
       ? `<div class="dk-grp dk-tr">${DOCK_TR}</div>
-         <button class="dk-btn dk-ctl" data-sheet="1" aria-label="Controlli: velocità, tonalità, tratti, tracce"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span class="dk-ctl-txt"><b id="dkRate"></b><small id="dkSemi"></small></span></button>`
+         <button class="dk-btn dk-ctl" data-sheet="1" aria-label="Controlli: velocità, tonalità, tracce"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span class="dk-ctl-txt"><b id="dkRate"></b><small id="dkSemi"></small></span></button>`
       : `<button class="dk-play" data-proxy="play"></button>${key === "prog" ? `<button class="dk-btn" data-proxy="playMode"></button>` : ""}${bpm}${key === "prog" ? `<button class="dk-btn dk-more" data-goto="btPanel">Ritmo e suoni</button>` : ""}`;
   }
   dockSync();
@@ -4850,7 +4867,7 @@ function plRenderSections() {
       <input type="text" value="${s.name.replace(/"/g, "&quot;")}" aria-label="Nome del tratto" data-act="name">
       <span class="muted">${fmtT(s.a)}–${fmtT(s.b)}</span>
       <button class="btn icon" data-act="del" aria-label="Elimina ${s.name}">✕</button></div>`).join("")
-    : `<p class="hint">Nessun tratto salvato. Scegli un tratto sulla forma d'onda (o con A e B) e premi "Salva tratto": per esempio "Assolo" o "Strofa 1".</p>`;
+    : "";   // nessun tratto salvato: la riga "Ripeti un tratto" sopra basta a spiegare
 }
 $("plFile").addEventListener("change", e => { libAdd([...e.target.files], true); e.target.value = ""; });
 const drop = $("plDrop");
@@ -7211,13 +7228,13 @@ function plNowMini() {
   txt($("nmCur"), s ? crName(s) : "–"); txt($("nmNext"), nx ? crName(nx) : "fine");
   txt($("nmIn"), nx ? `tra ${Math.max(0, (nx.t - t) / (st.plRate / 100)).toFixed(1).replace(".", ",")} s` : "");
 }
-// pannello Controlli: velocità, tonalità, tratti da ripetere, tracce
+// pannello Controlli: velocità, tonalità, tracce (il tratto da ripetere sta sotto la forma d'onda)
 (function plSheetBuild() {
   const sh = document.createElement("aside"); sh.className = "panel pl-sheet"; sh.id = "plSheet"; sh.setAttribute("role", "dialog"); sh.setAttribute("aria-label", "Controlli del brano"); sh.hidden = true;
   sh.innerHTML = `<div class="ctx-head"><h2>Controlli del brano</h2><button class="btn" id="plSheetDone" type="button">Fatto</button></div>
     <div class="pl-sheet-tr" id="plSheetTr" role="group" aria-label="Riproduzione"><div class="dk-grp dk-tr">${DOCK_TR}</div><span class="pl-sheet-time" id="plSheetTime"></span></div>`;
-  const grid = document.querySelector("#plMain .pl-grid"), ab = document.querySelector('#plMain section[aria-label="Tratti da ripetere"]'), tr = document.querySelector('#plMain section[aria-label="Tracce"]');
-  [grid, ab, tr].forEach(el => el && sh.append(el));
+  const grid = document.querySelector("#plMain .pl-grid"), tr = document.querySelector('#plMain section[aria-label="Tracce"]');
+  [grid, tr].forEach(el => el && sh.append(el));
   const bg = document.createElement("div"); bg.className = "sheet-bg"; bg.id = "plSheetBg"; bg.hidden = true;
   $("plMain").after(sh, bg);
   $("plSheetDone").addEventListener("click", () => plSheetOpen(false));
@@ -8899,6 +8916,7 @@ function ascPlace() {
   if (!sec) {
     sec = ascPanelBuild(); document.querySelector("main").append(sec);
     $("ascGo").addEventListener("click", () => ASC.on ? ascStop() : ascStart());
+    setTimeout(foldUi, 0);                                 // riga richiudibile sul telefono (parte 37a)
     $("ascExSel").addEventListener("change", e => { st["ascEx_" + ASC.ctx] = e.target.value; save(); if (ASC.on) { ascStop(); ascStart(); } else { if (DRILL_OV) { DRILL_OV = null; renderAll(); } ascRender(); } });
     $("ascIn").addEventListener("change", e => { st.ascIn = e.target.value; save(); const on = ASC.on; if (on) ascStop(); ascRelease(); if (on) ascStart(); });
     $("ascCal").addEventListener("click", ascCalibrate);
@@ -9295,6 +9313,35 @@ $("zonePlay").addEventListener("click", () => {
   const zq = zoneSeq(c2); playSequence(zq.midis, "main", zq.keys);
 });
 
+// ===================== Riquadri richiudibili sul telefono (scheda Modi) =====================
+// Sul telefono la scheda Modi era lunga 4-5 schermate: Base ritmica ed esercizi "Suona e ascolta" si chiudono in una riga
+// (titolo, riassunto, ▶ e freccia). La riga di intestazione resta: la base si avvia anche da chiusa. Su tablet e PC non cambia niente.
+const FOLD = [
+  { id: "btPanel", key: "bt", sum: () => [$("style")?.selectedOptions[0]?.text, st.bpm + " BPM"].filter(Boolean).join(" · ") },
+  { id: "ascPanel", key: "asc", sum: () => $("ascExSel")?.selectedOptions[0]?.text || "" },
+];
+if (!st.fold) st.fold = { bt: true, asc: true };
+function foldUi() {
+  FOLD.forEach(f => {
+    const sec = $(f.id); if (!sec) return;
+    const head = sec.querySelector(".board-head, .asc-head"); if (!head) return;
+    let b = head.querySelector(".fold-btn");
+    if (!b) {
+      sec.classList.add("foldable");
+      b = document.createElement("button"); b.type = "button"; b.className = "btn icon fold-btn";
+      b.addEventListener("click", () => { st.fold[f.key] = !st.fold[f.key]; save(); foldUi(); });
+      const s = document.createElement("span"); s.className = "fold-sum";
+      head.querySelector("h2").after(s); head.append(b);
+    }
+    const shut = !!st.fold[f.key];
+    sec.classList.toggle("folded", shut);
+    b.textContent = shut ? "▾" : "▴"; b.setAttribute("aria-expanded", String(!shut));
+    b.setAttribute("aria-label", (shut ? "Apri " : "Chiudi ") + sec.querySelector("h2").textContent);
+    head.querySelector(".fold-sum").textContent = shut ? f.sum() : "";
+  });
+}
+foldUi();
+document.addEventListener("change", e => { if (e.target.closest("#btPanel, #ascPanel, .bpm-in")) foldUi(); });
 // ===================== Sblocco di Fretroot (acquisto una tantum su Google Play) =====================
 // Versione personale: tutto sbloccato. Fretroot gratis: le parti della tabella in PIANO_RELEASE.md restano bloccate
 // finché non c'è l'acquisto "fretroot_completo" (prodotto in-app non consumabile). Nessun server.
