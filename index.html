@@ -787,7 +787,7 @@ details.explain[open] > summary { margin-bottom: 10px; }
 }
 /* Schermo largo (menu laterale): il lettore sta nel menu a sinistra, sotto le sezioni, e non copre più il contenuto */
 @media (min-width: 900px) and (not ((max-width: 999px) and (max-height: 520px) and (orientation: landscape))) {
-  .dock { position: fixed; left: 12px; bottom: 76px; width: 192px; margin: 0; padding: 10px 8px; gap: 8px; flex-direction: column; flex-wrap: nowrap; align-items: stretch; box-shadow: none; z-index: 31; }
+  .dock { position: fixed; left: 12px; bottom: 122px; width: 192px; margin: 0; padding: 10px 8px; gap: 8px; flex-direction: column; flex-wrap: nowrap; align-items: stretch; box-shadow: none; z-index: 31; }
   .dock .dk-grp { justify-content: center; gap: 4px; }
   .dock .dk-step { min-width: 34px; padding: 0 4px; }
   .dock .dk-play, .dock .dk-btn { width: 100%; padding: 0 10px; }
@@ -1337,6 +1337,18 @@ main.tab-in > :not(.dock) { animation: tab-in .22s ease-out; }
 @media (max-width: 599px) { .ct-now { grid-template-columns: minmax(0, 1fr); } .ct-next { grid-template-columns: auto 1fr; align-items: center; } .ct-name { font-size: 44px; } }
 body.ch-train[data-tab="chords"] #now { display: none; }
 .ct-pick .bpm-in { width: 100%; }
+
+/* volume generale */
+.vol { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.vol-mute { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: var(--r); background: none; color: var(--muted); cursor: pointer; }
+.vol-mute:hover { background: var(--surface-2); color: var(--fg); }
+.vol-mute svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.vol input[type="range"] { flex: 1; min-width: 0; }
+.vol-val { flex: none; min-width: 3.2em; text-align: right; font: 600 12px var(--font-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+.vol.muted input[type="range"] { opacity: .4; }
+.sidenav .vol { padding: 4px 6px 4px 4px; margin-top: 6px; }
+.set-group .vol { max-width: 420px; }
+@media (pointer: coarse) { .vol-mute { width: 42px; height: 42px; } }
 </style>
 
 <!-- Schermata di avvio animata: la cassa compare, la buca rossa si accende, le corde scendono e vibrano.
@@ -1358,6 +1370,7 @@ body.ch-train[data-tab="chords"] #now { display: none; }
   <aside class="sidenav" aria-label="Sezioni">
     <div class="brand"><span class="brand-mark logo" aria-hidden="true"><svg viewBox="0 0 120 120" width="30" height="30"><rect width="120" height="120" rx="26" fill="#1b1e21"/><path d="M60 6C82 6 96 16 94 34C93 44 86 48 90 56C108 66 110 104 60 114C10 104 12 66 30 56C34 48 27 44 26 34C24 16 38 6 60 6Z" fill="#f1ece2"/><circle cx="60" cy="50" r="22" fill="#e8332b"/><rect x="38" y="86" width="44" height="10" rx="3" fill="#1b1e21"/><g stroke="#1b1e21" stroke-width="4.2"><line x1="49" y1="6" x2="49" y2="91"/><line x1="56" y1="6" x2="56" y2="91"/><line x1="64" y1="6" x2="64" y2="91"/><line x1="71" y1="6" x2="71" y2="91"/></g></svg></span>GuitarApp</div>
     <nav class="navlist" id="sideNav"></nav>
+    <div class="vol" data-vol role="group" aria-label="Volume"><button class="vol-mute" type="button" data-vol-mute aria-label="Silenzia"></button><input type="range" min="0" max="100" step="1" data-vol-range aria-label="Volume"><span class="vol-val" data-vol-val></span></div>
     <button class="navitem settings-btn" data-open-settings>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg>
       <span>Impostazioni</span>
@@ -1907,6 +1920,7 @@ body.ch-train[data-tab="chords"] #now { display: none; }
     <button class="iconbtn" id="closeSettings" aria-label="Chiudi">✕</button>
   </div>
   <div class="sheet-body">
+    <div class="set-group"><h3>Volume</h3><div class="vol" data-vol role="group" aria-label="Volume"><button class="vol-mute" type="button" data-vol-mute aria-label="Silenzia"></button><input type="range" min="0" max="100" step="1" data-vol-range aria-label="Volume"><span class="vol-val" data-vol-val></span></div></div>
     <div class="set-group">
       <h3>Strumento</h3>
       <label class="field"><span class="label">Accordatura</span><select id="tuning"></select></label>
@@ -2297,12 +2311,29 @@ function detectKey(chords) {
 
 // ===================== Suoni sintetizzati =====================
 // ---- audio: chitarra pizzicata (Karplus-Strong), generata nel browser
-let actx = null; const cache = new Map();
+let actx = null, MASTER = null; const cache = new Map();
+// Volume generale: tutti i suoni passano da un unico nodo (MASTER). Il codice usa ac().destination ovunque, quindi
+// "destination" di questo contesto viene fatta puntare a MASTER, che a sua volta va alle casse.
+const volGain = () => st.masterMute ? 0 : Math.pow((st.masterVol ?? 100) / 100, 1.6);
 function ac() {
-  if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+  if (!actx) {
+    actx = new (window.AudioContext || window.webkitAudioContext)();
+    MASTER = actx.createGain(); MASTER.gain.value = volGain(); MASTER.connect(actx.destination);
+    Object.defineProperty(actx, "destination", { value: MASTER, configurable: true });
+  }
   if (actx.state === "suspended") actx.resume();
   return actx;
 }
+// applica il volume: nodo MASTER, più i lettori che non passano dall'audio dell'app (video, YouTube, brano senza effetti)
+function volApply() { try { volApply2(); } catch (e) {} }   // un errore qui non deve mai bloccare l'avvio
+function volApply2() {
+  const g = volGain(), v = st.masterMute ? 0 : (st.masterVol ?? 100) / 100;
+  if (MASTER) MASTER.gain.setTargetAtTime(g, actx.currentTime, 0.02);
+  if (typeof PL !== "undefined" && PL.audio) PL.audio.volume = PL.graph && PL.graph.el === PL.audio ? 1 : Math.pow(v, 1.6);
+  const ve = document.getElementById("vdEl"); if (ve) ve.volume = Math.pow(v, 1.6);
+  try { if (typeof VD !== "undefined" && VD.yt && VD.ytReady) VD.yt.setVolume(Math.round(v * 100)); } catch (e) {}
+}
+document.addEventListener("play", () => volApply(), true);
 function pluck(midi) {
   if (cache.has(midi)) return cache.get(midi);
   const c = ac(), sr = c.sampleRate, freq = 440 * Math.pow(2, (midi - 69) / 12);
@@ -7714,7 +7745,7 @@ async function vdOpenYt(url, persist = true) {
     const YT = await ytLoad();
     VD.yt = new YT.Player("vdYtPlayer", { host: "https://www.youtube-nocookie.com", videoId: id, width: "100%", height: "100%",
       playerVars: { playsinline: 1, rel: 0, modestbranding: 1, controls: 0, disablekb: 1, start, iv_load_policy: 3 },
-      events: { onReady: () => { VD.ytReady = true; vdUi(); }, onStateChange: e => { if (e.data === 1 && Date.now() < (VD.ytHold || 0)) VD.yt.pauseVideo(); vdLoop(); vdUi(); }, onError: () => { $("vdHint").textContent = "Questo video di YouTube non si può incorporare (lo ha bloccato chi l'ha pubblicato) o non esiste."; } } });
+      events: { onReady: () => { VD.ytReady = true; volApply(); vdUi(); }, onStateChange: e => { if (e.data === 1 && Date.now() < (VD.ytHold || 0)) VD.yt.pauseVideo(); vdLoop(); vdUi(); }, onError: () => { $("vdHint").textContent = "Questo video di YouTube non si può incorporare (lo ha bloccato chi l'ha pubblicato) o non esiste."; } } });
     if (persist) { try { localStorage.setItem(PL.key + ":yt", id); } catch (e) {} if (PL.libId) { libReq("audio", "readwrite", s2 => s2.delete(PL.libId + ":video")).catch(() => {}); libUpdate(PL.libId, { video: "yt" }); } }
   } catch (e) { $("vdHint").textContent = "Non riesco a caricare il lettore di YouTube: serve la connessione (e qui potrebbe essere bloccato: prova dalla pagina GitHub)."; }
 }
@@ -8346,7 +8377,7 @@ for (const id of ["style", "bassKind", "compKind", "melody"]) $(id).addEventList
 $("newMel").addEventListener("click", () => { st.melSeed = Math.floor(Math.random() * 1e9); save(); });
 $("countIn").addEventListener("change", e => { st.countIn = e.target.checked; save(); });
 $("btPlay").addEventListener("click", () => { if (playing === "main") stopAll(); else if (needPro("base")) btStart(); });
-st.vol = { ...DEFAULTS.vol, ...(st.vol || {}) };
+st.vol = { ...DEFAULTS.vol, ...(st.vol && typeof st.vol === "object" ? st.vol : {}) };
 $("mixer").innerHTML = PARTS.map(([k, n]) => `<label><span>${n}<output id="vo-${k}">${st.vol[k]}</output></span><input type="range" min="0" max="100" data-k="${k}" value="${st.vol[k]}"></label>`).join("");
 $("mixer").addEventListener("input", e => {
   const k = e.target.dataset.k; if (!k) return;
@@ -9716,6 +9747,24 @@ document.addEventListener("click", e => {
   const b = e.target.closest(".ear-ans"); if (!b) return;
   setTimeout(() => { try { if (b.classList.contains("right")) navigator.vibrate?.(18); else if (b.classList.contains("wrong")) navigator.vibrate?.([30, 50, 30]); } catch (err) {} }, 20);
 });
+
+// ---- volume generale: regolatore nel menu laterale (computer) e nelle impostazioni (telefono) ----
+const VOL_IC = { on: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>', low: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/>',
+  off: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6"/>' };
+if (st.masterVol == null) st.masterVol = 100;
+function volUi() {
+  const v = st.masterVol, ic = st.masterMute || v === 0 ? "off" : v < 50 ? "low" : "on";
+  document.querySelectorAll("[data-vol]").forEach(w => {
+    const r = w.querySelector("[data-vol-range]"); if (r && +r.value !== v) r.value = v;
+    r?.style.setProperty("--p", v + "%"); w.classList.toggle("muted", !!st.masterMute);
+    w.querySelector("[data-vol-val]").textContent = st.masterMute ? "muto" : v + "%";
+    const b = w.querySelector("[data-vol-mute]"); b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${VOL_IC[ic]}</svg>`; b.setAttribute("aria-label", st.masterMute ? "Riattiva l'audio" : "Silenzia");
+  });
+}
+document.addEventListener("input", e => { const r = e.target.closest("[data-vol-range]"); if (!r) return; st.masterVol = +r.value; st.masterMute = false; volApply(); volUi(); });
+document.addEventListener("change", e => { if (e.target.closest("[data-vol-range]")) save(); });
+document.addEventListener("click", e => { if (!e.target.closest("[data-vol-mute]")) return; st.masterMute = !st.masterMute; if (!st.masterMute && st.masterVol === 0) st.masterVol = 60; save(); volApply(); volUi(); });
+volUi(); volApply();
 // ===================== Sblocco di Fretroot (acquisto una tantum su Google Play) =====================
 // Versione personale: tutto sbloccato. Fretroot gratis: le parti della tabella in PIANO_RELEASE.md restano bloccate
 // finché non c'è l'acquisto "fretroot_completo" (prodotto in-app non consumabile). Nessun server.
