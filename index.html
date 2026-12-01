@@ -2224,16 +2224,24 @@ function computePositions(scale, tun, maxFret, r, allOctaves = false) {
 
 // ---- sistemi per suonare una scala sul manico (Scale › Sistema): "3nps" 3 note per corda (7 posizioni, quello di sempre),
 // "caged" 5 posizioni da circa 4 tasti più un allungamento, "one" la scala su una corda sola.
-const SCALE_SYS = [["caged", "CAGED · 5 posizioni"], ["3nps", "3 note per corda · 7 posizioni"], ["diag", "Diagonale · 2 ottave"], ["one", "Su una corda"]];
+// scale di 7 note e pentatoniche hanno sistemi in parte diversi
+const SCALE_SYS = [["caged", "CAGED · 5 posizioni"], ["3nps", "3 note per corda · 7 posizioni"], ["diag", "Diagonale · 2 ottave"], ["diag3", "Diagonale · 3 ottave"],
+  ["two", "Su due corde · 3 ottave"], ["one", "Su una corda"]];
+const SCALE_SYS5 = [["caged", "5 box"], ["pentx", "Estesa (2-3 per corda) · 3 ottave"], ["one", "Su una corda"]];
+const SYS_LONG = { diag: "Diagonale", diag3: "Diagonale", two: "Due corde", pentx: "Estesa" };   // schemi lungo il manico
 function scaleSysOf(scale) {
   const seven = scale.deg.length === 7 && !scale.parent, sys = st.scaleSys || "caged";
   if (sys === "one") return "one";
-  return seven ? sys : "3nps";                 // (la diagonale a 3 note per corda vale per le scale di 7 note)                 // pentatoniche e blues: i loro 5 box di sempre
+  if (seven) return sys === "pentx" ? "caged" : sys;
+  return sys === "pentx" && scale.deg.length === 5 ? "pentx" : "3nps";      // pentatoniche: i 5 box di sempre o la forma estesa
 }
 function positionsFor(scale, tun, maxF, r, allOct = false, sys = scaleSysOf(scale)) {
   if (sys === "caged") { const c = cagedScalePositions(scale, tun, maxF, r, allOct); if (c.length) return c; }
   if (sys === "one") return oneStringPositions(scale, tun, maxF, r);
   if (sys === "diag") { const d = diagPositions(scale, tun, maxF, r); if (d.length) return d; }
+  if (sys === "diag3") { const d = runPositions(scale, tun, maxF, r, [0], [3, 3, 4, 4, 4, 4], "diag3"); if (d.length) return d; }
+  if (sys === "two") { const d = twoStringPositions(scale, tun, maxF, r); if (d.length) return d; }
+  if (sys === "pentx") { const d = runPositions(scale, tun, maxF, r, [0], [2, 3, 2, 3, 2, 3], "pentx").concat(runPositions(scale, tun, maxF, r, [0], [3, 2, 3, 2, 3, 2], "pentx")); if (d.length) return numberRuns(d); }
   return computePositions(scale, tun, maxF, r, allOct);
 }
 // CAGED: 5 finestre di 4 tasti (un dito per tasto) a distanza fissa dalla tonica sulla 6ª corda, più le note che cadono
@@ -2280,6 +2288,44 @@ function diagPositions(scale, tun, maxF, r) {
   }
   out.sort((a, b) => a.lo - b.lo).forEach((p, i) => { p.num = i + 1; });
   return out;
+}
+// scala che sale dalla tonica con un numero fisso di note per corda (counts[i] sulla corda s0+i): diagonale a 3 ottave
+// (3-3-4-4-4-4: le corde con 4 note hanno uno scivolamento) e pentatonica estesa (2-3 o 3-2: ogni coppia di corde è un'ottava)
+function runPositions(scale, tun, maxF, r, startStrings, counts, k) {
+  const pcs = new Set(scale.deg.map(d => spell(r.li, r.pc, d).pc)), out = [];
+  const next = m => { for (let d = 1; d <= 12; d++) if (pcs.has((m + d) % 12)) return m + d; };
+  for (const s0 of startStrings) {
+    const rf = mod12(r.pc - tun[s0]);
+    for (const f0 of [rf, rf + 12]) {
+      let m = tun[s0] + f0; const notes = []; let ok = true;
+      counts.forEach((c, i) => { const s = s0 + i; if (!ok || s >= tun.length) return;
+        for (let j = 0; j < c && ok; j++) { if (notes.length) m = next(m); const f = m - tun[s]; if (f < 0 || f > maxF) ok = false; else notes.push({ s, f, midi: m }); } });
+      if (!ok || !notes.length) continue;
+      const fr = notes.map(n => n.f);
+      out.push({ notes, lo: Math.min(...fr), hi: Math.max(...fr), k, exact: true, from: tun.length - s0, counts: counts.join("-"), deg: "1" });
+    }
+  }
+  return numberRuns(out);
+}
+function numberRuns(list) { list.sort((a, b) => a.lo - b.lo).forEach((p, i) => { p.num = i + 1; }); return list; }
+// su due corde (tetracordi): ogni coppia di corde (6-5, 4-3, 2-1) contiene un'ottava, 4 note sulla corda bassa e 4 sull'alta;
+// la coppia successiva riparte dalla tonica un'ottava sopra. Tre coppie = tre ottave lungo il manico.
+function twoStringPositions(scale, tun, maxF, r) {
+  if (tun.length < 6) return [];
+  const pcs = new Set(scale.deg.map(d => spell(r.li, r.pc, d).pc)), out = [];
+  const next = m => { for (let d = 1; d <= 12; d++) if (pcs.has((m + d) % 12)) return m + d; };
+  const rf = mod12(r.pc - tun[0]);
+  for (const f0 of [rf, rf + 12]) {
+    const notes = []; let ok = true;
+    for (let p = 0; p < 3 && ok; p++) {
+      let m = tun[0] + f0 + 12 * p;
+      for (let j = 0; j < 8 && ok; j++) { if (j) m = next(m); const s = 2 * p + (j < 4 ? 0 : 1), f = m - tun[s]; if (f < 0 || f > maxF) ok = false; else notes.push({ s, f, midi: m }); }
+    }
+    if (!ok) continue;
+    const fr = notes.map(n => n.f);
+    out.push({ notes, lo: Math.min(...fr), hi: Math.max(...fr), k: "two", exact: true, from: tun.length, deg: "1" });
+  }
+  return numberRuns(out);
 }
 // su una corda: tutte le note della scala lungo la corda, dalla 6ª alla 1ª
 function oneStringPositions(scale, tun, maxF, r) {
@@ -4055,15 +4101,15 @@ function renderAll() {
   if (st.tab === "ruler") rlRender();
 
   if (!prog) {
-    const k0 = cfg.positions[0]?.k, kLabel = k0 === 3 ? "3 note per corda" : k0 === 2 ? "2 note per corda" : k0 === "caged" ? (cfg.pos?.cform ? "forma " + cfg.pos.cform : "CAGED") : k0 === "diag" ? (cfg.pos ? `dalla ${cfg.pos.from}ª corda` : "") : "";
+    const k0 = cfg.positions[0]?.k, kLabel = k0 === 3 ? "3 note per corda" : k0 === 2 ? "2 note per corda" : k0 === "caged" ? (cfg.pos?.cform ? "forma " + cfg.pos.cform : "CAGED") : SYS_LONG[k0] ? (cfg.pos ? `dalla ${cfg.pos.from}ª corda${cfg.pos.counts ? " · " + cfg.pos.counts : ""}` : "") : "";
     $("position").innerHTML = `<option value="0">Tutto il manico</option>` + cfg.positions.map((p, i) =>
-      `<option value="${i + 1}">${p.k === "one" ? `Corda ${p.num}` : p.k === "diag" ? `Diagonale ${p.num}: dalla ${p.from}ª corda, tasti ${p.lo}–${p.hi}` : `${cfg.kind} ${p.num}: tasti ${p.lo}–${p.hi}`}</option>`).join("");
+      `<option value="${i + 1}">${p.k === "one" ? `Corda ${p.num}` : SYS_LONG[p.k] ? `${SYS_LONG[p.k]} ${p.num}: dalla ${p.from}ª corda${p.counts ? " (" + p.counts + ")" : ""}, tasti ${p.lo}–${p.hi}` : `${cfg.kind} ${p.num}: tasti ${p.lo}–${p.hi}`}</option>`).join("");
     $("position").value = String(st.pos);
-    { const sc = scaleById(st.scale), seven = sc.deg.length === 7 && !sc.parent, cur = seven ? scaleSysOf(sc) : st.scaleSys === "one" ? "one" : "caged";
-      const opts = seven ? SCALE_SYS : [["caged", "5 box"], ["one", "Su una corda"]];
+    { const sc = scaleById(st.scale), seven = sc.deg.length === 7 && !sc.parent, cur = seven ? scaleSysOf(sc) : ["one", "pentx"].includes(scaleSysOf(sc)) ? scaleSysOf(sc) : "caged";
+      const opts = seven ? SCALE_SYS : sc.deg.length === 5 ? SCALE_SYS5 : [["caged", "Box"], ["one", "Su una corda"]];
       const html = opts.map(([v, n]) => `<option value="${v}"${v === cur ? " selected" : ""}>${n}</option>`).join("");
       if ($("scaleSys").innerHTML !== html) $("scaleSys").innerHTML = html; $("scaleSys").value = cur; }
-    $("posLabel").textContent = cfg.hand ? "Percorso a mano" : cfg.handEdit ? "Scegli le note" : cfg.zones ? `Zone ${cfg.zones.map(z => z.label).join(" ")}` : cfg.pos ? (cfg.pos.k === "one" ? `Corda ${cfg.pos.num} (${tuningObj().names[cfg.pos.string]})` : cfg.pos.k === "diag" ? `Diagonale ${cfg.pos.num} · ${kLabel}` : `${cfg.kind} ${cfg.pos.num} · ${kLabel}`) : "Tutto il manico";
+    $("posLabel").textContent = cfg.hand ? "Percorso a mano" : cfg.handEdit ? "Scegli le note" : cfg.zones ? `Zone ${cfg.zones.map(z => z.label).join(" ")}` : cfg.pos ? (cfg.pos.k === "one" ? `Corda ${cfg.pos.num} (${tuningObj().names[cfg.pos.string]})` : SYS_LONG[cfg.pos.k] ? `${SYS_LONG[cfg.pos.k]} ${cfg.pos.num} · ${kLabel}` : `${cfg.kind} ${cfg.pos.num} · ${kLabel}`) : "Tutto il manico";
     // accordi della scala (il riquadro sparisce quando la scala non ne ha, per esempio le pentatoniche)
     document.querySelector('section[aria-label="Accordi della scala"]').classList.toggle("is-empty", !current.chords.length);
     if (current.chords.length) {
@@ -8755,7 +8801,7 @@ $("chords").addEventListener("click", e => {
 
 
 // sistema delle posizioni (CAGED, 3 note per corda, su una corda): si riparte dalla prima posizione
-$("scaleSys").addEventListener("change", e => { st.scaleSys = e.target.value; st.pos = st.scaleSys === "one" || st.scaleSys === "diag" ? 1 : 0; save(); renderAll(); });
+$("scaleSys").addEventListener("change", e => { st.scaleSys = e.target.value; st.pos = ["one", "diag", "diag3", "two", "pentx"].includes(st.scaleSys) ? 1 : 0; save(); renderAll(); });
 // ===================== Suoni campionati della base =====================
 // =====================================================================
 // SOLO VERSIONE PERSONALE: suoni campionati della base, ascolto della chitarra, esercizi e playalong.
