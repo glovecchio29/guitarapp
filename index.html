@@ -1349,6 +1349,22 @@ body.ch-train[data-tab="chords"] #now { display: none; }
 .sidenav .vol { padding: 4px 6px 4px 4px; margin-top: 6px; }
 .set-group .vol { max-width: 420px; }
 @media (pointer: coarse) { .vol-mute { width: 42px; height: 42px; } }
+
+.sys-pick { display: inline-flex; align-items: center; gap: 8px; }
+.sys-pick select { width: auto; min-width: 0; padding-block: 7px; }
+@media (max-width: 599px) { .sys-pick { width: 100%; } .sys-pick select { flex: 1; } }
+
+/* Improvvisa › Modi: confronto dei modi */
+.cm-list { display: grid; gap: 8px; }
+.cm-row { display: grid; grid-template-columns: minmax(180px, 1.1fr) minmax(0, 2fr) auto; gap: 8px 14px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-l); background: var(--surface-2); }
+.cm-row.on { border-color: var(--accent); }
+.cm-head { display: grid; gap: 2px; min-width: 0; } .cm-head b { font: 700 16px var(--font-display); } .cm-head small { color: var(--muted); font-size: 12.5px; }
+.cm-degs { display: flex; flex-wrap: wrap; gap: 4px; }
+.cm-deg { display: grid; justify-items: center; min-width: 34px; padding: 3px 4px; border-radius: var(--r-s); background: var(--surface); border: 1px solid var(--line); line-height: 1.15; }
+.cm-deg b { font: 700 13px var(--font-mono); } .cm-deg small { font-size: 11px; color: var(--muted); }
+.cm-deg.ch { background: var(--root); border-color: var(--root); color: var(--root-ink); } .cm-deg.ch small { color: var(--root-ink); opacity: .85; }
+.cm-acts { display: flex; gap: 6px; }
+@media (max-width: 760px) { .cm-row { grid-template-columns: minmax(0, 1fr) auto; } .cm-degs { grid-column: 1 / -1; grid-row: 2; } }
 </style>
 
 <!-- Schermata di avvio animata: la cassa compare, la buca rossa si accende, le corde scendono e vibrano.
@@ -1705,6 +1721,11 @@ body.ch-train[data-tab="chords"] #now { display: none; }
     </section>
 
     <!-- ===== MODI: box e arpeggi ===== -->
+    <section class="panel only-box" aria-label="Confronta i modi">
+      <div class="board-head"><h2>Confronta i modi</h2></div>
+      <p class="hint">Tutti e sette sulla stessa tonica, dal più luminoso al più scuro. Il grado evidenziato è la nota che rende unico quel modo: ascoltali sopra il bordone e cercala.</p>
+      <div class="cm-list" id="modeCmp"></div>
+    </section>
     <section class="panel only-box" aria-label="Box dei modi">
       <div class="board-head"><h2 id="mbTitle">Box dei modi</h2></div>
       <p class="hint"><span id="mbHint"></span> Tocca il titolo di un box per sentirlo, una nota per sentire quella nota.</p>
@@ -1797,6 +1818,7 @@ body.ch-train[data-tab="chords"] #now { display: none; }
           <label class="check"><span class="label">BPM</span><input class="bpm-in" type="number" min="40" max="240" step="5" inputmode="numeric" aria-label="Tempo in BPM"></label>
         </div>
         <div class="grp">
+          <label class="sys-pick only-scale" title="Come dividere la scala sul manico"><span class="label">Sistema</span><select id="scaleSys" aria-label="Sistema di posizioni"></select></label>
           <div class="seg" id="view" aria-label="Vista"><button data-v="board">Intero</button><button data-v="row">Box in fila</button></div>
           <button class="btn icon" id="prev" aria-label="Precedente">‹</button>
           <span class="pos-label" id="posLabel"></span>
@@ -2200,6 +2222,50 @@ function computePositions(scale, tun, maxFret, r, allOctaves = false) {
   return out;
 }
 
+// ---- sistemi per suonare una scala sul manico (Scale › Sistema): "3nps" 3 note per corda (7 posizioni, quello di sempre),
+// "caged" 5 posizioni da circa 4 tasti più un allungamento, "one" la scala su una corda sola.
+const SCALE_SYS = [["caged", "CAGED · 5 posizioni"], ["3nps", "3 note per corda · 7 posizioni"], ["one", "Su una corda"]];
+function scaleSysOf(scale) {
+  const seven = scale.deg.length === 7 && !scale.parent, sys = st.scaleSys || "caged";
+  if (sys === "one") return "one";
+  return seven ? sys : "3nps";                 // pentatoniche e blues: i loro 5 box di sempre
+}
+function positionsFor(scale, tun, maxF, r, allOct = false, sys = scaleSysOf(scale)) {
+  if (sys === "caged") { const c = cagedScalePositions(scale, tun, maxF, r, allOct); if (c.length) return c; }
+  if (sys === "one") return oneStringPositions(scale, tun, maxF, r);
+  return computePositions(scale, tun, maxF, r, allOct);
+}
+// CAGED: 5 finestre di 4 tasti (un dito per tasto) a distanza fissa dalla tonica sulla 6ª corda, più le note che cadono
+// tra una corda e l'altra, prese con un allungamento del mignolo. Vale per ogni scala di 7 note e ogni accordatura.
+function cagedScalePositions(scale, tun, maxF, r, allOct) {
+  const pcs = new Set(scale.deg.map(d => spell(r.li, r.pc, d).pc)), R = mod12(r.pc - tun[0]);
+  const FORMS = [[-1, "E"], [1, "D"], [4, "C"], [6, "A"], [9, "G"]], ion = scale.id === "major";
+  const starts = [];
+  FORMS.forEach(([o, nm]) => { const w = mod12(R + o); [w, w + 12].forEach((x, i) => { if ((i === 0 || allOct) && x + 3 <= maxF) starts.push([x, nm]); }); });
+  const out = starts.sort((a, b) => a[0] - b[0]).map(([w, nm]) => {
+    const notes = [], seen = new Set();
+    for (let s = 0; s < tun.length; s++) {
+      const top = s + 1 < tun.length ? tun[s + 1] + w : tun[s] + w + 4;   // fin dove arriva questa corda prima della successiva
+      for (let f = w; tun[s] + f < top || f <= w + 3; f++) {
+        const m = tun[s] + f; if (f < 0 || f > maxF || seen.has(m)) continue;
+        if (pcs.has(m % 12)) { notes.push({ s, f, midi: m }); seen.add(m); }
+      }
+    }
+    const fr = notes.map(n => n.f);
+    return { notes, lo: Math.min(...fr), hi: Math.max(...fr), k: "caged", exact: true, cform: ion ? nm : null, deg: "1" };
+  });
+  out.forEach((p, i) => { p.num = i + 1; });
+  return out;
+}
+// su una corda: tutte le note della scala lungo la corda, dalla 6ª alla 1ª
+function oneStringPositions(scale, tun, maxF, r) {
+  const pcs = new Set(scale.deg.map(d => spell(r.li, r.pc, d).pc)), out = [];
+  for (let s = 0; s < tun.length; s++) {
+    const notes = []; for (let f = 0; f <= maxF; f++) if (pcs.has((tun[s] + f) % 12)) notes.push({ s, f, midi: tun[s] + f });
+    out.push({ notes, lo: 0, hi: maxF, k: "one", exact: true, num: tun.length - s, string: s, deg: "1" });
+  }
+  return out;
+}
 function chordsOf(notes, type) {
   if (notes.length !== 7) return [];
   const RN = ["I","II","III","IV","V","VI","VII"];
@@ -2702,7 +2768,7 @@ function boardContext() {
     const scale = scaleById(ov ? ov.scale : st.tab === "box" ? st.mbScale : st.scale), r = rootFrom(ov ? ov.root : st.root);
     if (st.tab === "box" || ov) chordSel = null;
     const notes = scale.deg.map(d => spell(r.li, r.pc, d));
-    const positions = computePositions(scale, tun.midi, maxF, r);
+    const positions = st.tab === "scale" ? positionsFor(scale, tun.midi, maxF, r) : computePositions(scale, tun.midi, maxF, r);
     current.positions = positions;
     if (!ov && st.pos > positions.length) st.pos = 0;
     const posI = ov ? Math.min(ov.pos, positions.length) : st.pos;
@@ -2736,7 +2802,8 @@ function progCfg(a, forRow, boxMode = st.boxMode, zone = st.zone, view = st.arpV
   const tun = tuningObj(), maxF = +st.frets;
   const mode = forRow && boxMode === "all" ? "zone" : boxMode;
   const notes = a.scale.deg.map(d => spell(a.ch.li, a.ch.pc, d));
-  const positions = computePositions(a.scale, tun.midi, maxF, a.ch, mode === "zone");
+  const sys = scaleSysOf(a.scale) === "caged" ? "caged" : "3nps";      // stesso sistema scelto in Scale (su una corda qui non serve)
+  const positions = positionsFor(a.scale, tun.midi, maxF, a.ch, mode === "zone", sys);
   const pos = mode === "all" ? null : mode === "mode" ? (positions.find(p => p.num === 1) || positions[0]) : nearestPosition(positions, +zone);
   const base = { notes, root: a.ch, pos, positions, extraPcs: new Set(), analysis: a, view };
   if (view === "chord") {
@@ -2780,7 +2847,7 @@ function chordShapeNear(a, center) {
   const notes = []; best.v.forEach((f, s) => { if (f >= 0) notes.push({ s, f, midi: tun[s] + f }); });
   return { lo: best.lo, hi: Math.max(best.hi, best.lo + 3), num: 0, form: best.form, notes, mute: best.v.map(f => f < 0), shapeIdx: idx, shapeN: list.length, manual: pick != null, key: shapeKey(a) };
 }
-const posName = p => p.form !== undefined ? (p.form ? `forma ${p.form}` : "diteggiatura") : `box ${p.num}`;
+const posName = p => p.form !== undefined ? (p.form ? `forma ${p.form}` : "diteggiatura") : p.k === "caged" ? `posizione ${p.num}${p.cform ? " (forma " + p.cform + ")" : ""}` : `box ${p.num}`;
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-shape]"); if (!b) return;
   const c = b.closest(".shape-ctl"), key = c.dataset.key, n = +c.dataset.n, idx = +c.dataset.idx;
@@ -2816,6 +2883,10 @@ function progLegend(cfg, colored) {
 function bookBox(cfg) {
   const p = cfg.pos; if (!p) return null;
   if (p._book) return p._book;
+  if (p.exact) {                       // CAGED e "su una corda": le note sono già quelle giuste, niente finestra di 6 tasti
+    const c = Math.max(1, p.k === "caged" ? p.lo + (p.notes.some(n => n.f === p.lo) && p.notes.filter(n => n.f === p.lo).length < 2 ? 1 : 0) : p.lo);
+    p._book = { c, first: Math.max(0, c - 1), last: Math.max(c + 4, p.hi), notes: p.notes, alt: new Set() }; return p._book;
+  }
   const tun = tuningObj().midi, nS = tun.length, pcs = new Set(cfg.notes.map(n => n.pc));
   const fr = p.notes.map(n => n.f).filter(f => f > 0);
   const lo = fr.length ? Math.min(...fr) : 1;
@@ -2952,7 +3023,31 @@ function cagedForms() {
   const off = tun.map(m => m - tun[0]); if (off[1] !== 5 || off[2] !== 10) return null;
   return FORMS.map(([nm, s, k]) => ({ nm, n: mod12(off[s] + k) + 1 }));
 }
+// ---- "Confronta i modi": i 7 modi sulla stessa tonica, dal più luminoso al più scuro, con la nota che li distingue
+const CMP_MODES = [["lydian", "Lidio", "#4", "5", "sognante, sospeso"], ["major", "Ionico (maggiore)", "7", "1", "luminoso, stabile"], ["mixo", "Misolidio", "b7", "4", "rock, blues, solare"],
+  ["dorian", "Dorico", "6", "b7", "minore ma morbido: funk, jazz"], ["minor", "Eolio (minore naturale)", "b6", "b3", "malinconico"], ["phryg", "Frigio", "b2", "b6", "scuro, spagnoleggiante"], ["locrian", "Locrio", "b5", "b2", "instabile"]];
+function cmpRender(r) {
+  const el = $("modeCmp"); if (!el) return;
+  el.innerHTML = CMP_MODES.map(([id, nm, ch, off, mood]) => {
+    const sc = scaleById(id), parent = spell(r.li, r.pc, off);   // la scala madre parte da questo grado del modo
+    const degs = sc.deg.map(d => `<span class="cm-deg${d === ch ? " ch" : ""}"><b>${degLabel(d)}</b><small>${noteName(spell(r.li, r.pc, d))}</small></span>`).join("");
+    return `<div class="cm-row${st.mbScale === id ? " on" : ""}"><div class="cm-head"><b>${noteName(r)} ${nm.toLowerCase()}</b><small>${mood} · note di ${noteName(parent)} maggiore</small></div>
+      <div class="cm-degs">${degs}</div>
+      <div class="cm-acts"><button class="btn" type="button" data-cm-play="${id}">▶ Ascolta</button><button class="btn" type="button" data-cm-box="${id}">Box</button></div></div>`;
+  }).join("");
+}
+document.addEventListener("click", e => {
+  const p = e.target.closest("[data-cm-play]"), b = e.target.closest("[data-cm-box]");
+  if (p) {     // bordone sulla tonica e la scala su e giù: si sente il "colore" del modo
+    const r = rootFrom(st.root), base = 52 + mod12(r.pc - 4), semis = scaleById(p.dataset.cmPlay).deg.map(d => parseDeg(d).semi);
+    const up = semis.map(x => base + x).concat(base + 12), seq = up.concat(up.slice(0, -1).reverse());
+    for (let t = 0; t < seq.length * 0.32 + 1; t += 1.6) { playMidi(base - 12, t, 0.45); playMidi(base - 5, t, 0.2); }
+    seq.forEach((m, i) => playMidi(m, 0.3 + i * 0.32, 0.38));
+  }
+  if (b) { st.mbScale = b.dataset.cmBox; save(); renderAll(); document.querySelector('section[aria-label="Box dei modi"]')?.scrollIntoView({ behavior: "smooth", block: "start" }); }
+});
 function renderModeBoxes(cfg) {
+  cmpRender(cfg.root);
   const scale = scaleById(st.mbScale), vertical = st.mbOrient !== "h";
   const short = scale.name.split(" (")[0].replace(/^Arpeggio /, "Arp. ");
   const forms = scale.arp ? cagedForms() : null;
@@ -3862,7 +3957,7 @@ function renderAll() {
     player: "Rallenta il brano, ripeti i passaggi difficili e segui gli accordi.",
     library: "I tuoi brani, salvati su questo dispositivo con tratti e accordi.",
     prog: "Scrivi gli accordi della canzone: per ogni accordo vedi quale modo suonare e dove.",
-    box: "Tutti i box di un modo o di un arpeggio, colorati per grado, validi in qualsiasi tonalità.",
+    box: "Il suono di ogni modo sulla stessa tonica e i suoi box, validi in qualsiasi tonalità.",
     chords: st.chSub === "train" ? "Cambi più veloci e forme a memoria." : st.chView === "id" ? "Tocca i tasti e scopri il nome dell'accordo." : "Tutti gli accordi e tutti i modi di suonarli.",
     keys: "Il circolo delle quinte e, per ogni tonalità, armatura, accordi, modi e funzioni.",
     ruler: "Un regolo musicale: scegli la tonica e leggi le note di modi, scale e accordi.",
@@ -3936,11 +4031,15 @@ function renderAll() {
   if (st.tab === "ruler") rlRender();
 
   if (!prog) {
-    const kLabel = cfg.positions[0] ? (cfg.positions[0].k === 3 ? "3 note per corda" : "2 note per corda") : "";
+    const k0 = cfg.positions[0]?.k, kLabel = k0 === 3 ? "3 note per corda" : k0 === 2 ? "2 note per corda" : k0 === "caged" ? (cfg.pos?.cform ? "forma " + cfg.pos.cform : "CAGED") : "";
     $("position").innerHTML = `<option value="0">Tutto il manico</option>` + cfg.positions.map((p, i) =>
-      `<option value="${i + 1}">${cfg.kind} ${p.num}: tasti ${p.lo}–${p.hi}</option>`).join("");
+      `<option value="${i + 1}">${p.k === "one" ? `Corda ${p.num}` : `${cfg.kind} ${p.num}: tasti ${p.lo}–${p.hi}`}</option>`).join("");
     $("position").value = String(st.pos);
-    $("posLabel").textContent = cfg.hand ? "Percorso a mano" : cfg.handEdit ? "Scegli le note" : cfg.zones ? `Zone ${cfg.zones.map(z => z.label).join(" ")}` : cfg.pos ? `${cfg.kind} ${cfg.pos.num} · ${kLabel}` : "Tutto il manico";
+    { const sc = scaleById(st.scale), seven = sc.deg.length === 7 && !sc.parent, cur = seven ? scaleSysOf(sc) : st.scaleSys === "one" ? "one" : "caged";
+      const opts = seven ? SCALE_SYS : [["caged", "5 box"], ["one", "Su una corda"]];
+      const html = opts.map(([v, n]) => `<option value="${v}"${v === cur ? " selected" : ""}>${n}</option>`).join("");
+      if ($("scaleSys").innerHTML !== html) $("scaleSys").innerHTML = html; $("scaleSys").value = cur; }
+    $("posLabel").textContent = cfg.hand ? "Percorso a mano" : cfg.handEdit ? "Scegli le note" : cfg.zones ? `Zone ${cfg.zones.map(z => z.label).join(" ")}` : cfg.pos ? (cfg.pos.k === "one" ? `Corda ${cfg.pos.num} (${tuningObj().names[cfg.pos.string]})` : `${cfg.kind} ${cfg.pos.num} · ${kLabel}`) : "Tutto il manico";
     // accordi della scala (il riquadro sparisce quando la scala non ne ha, per esempio le pentatoniche)
     document.querySelector('section[aria-label="Accordi della scala"]').classList.toggle("is-empty", !current.chords.length);
     if (current.chords.length) {
@@ -4537,7 +4636,7 @@ const ICONS = {
 const SECTIONS = [
   { id: "player", name: "Player", tabs: ["library", "player"], sub: [["library", "Libreria"], ["player", "Brano"]] },
   { id: "scale", name: "Scale", tabs: ["scale", "keys", "ruler"], sub: [["scale", "Manico"], ["keys", "Tonalità"], ["ruler", "Regolo"]] },
-  { id: "modes", name: "Modi", tabs: ["prog", "box"], sub: [["prog", "Sulla progressione"], ["box", "Box e arpeggi"]] },
+  { id: "modes", name: "Improvvisa", tabs: ["prog", "box"], sub: [["prog", "Sulla progressione"], ["box", "Modi"]] },
   { id: "chords", name: "Accordi", tabs: ["chords"], sub: [["lib", "Libreria"], ["id", "Che accordo è?"], ["train", "Allenati"]] },
   { id: "practice", name: "Pratica", tabs: PERSONALE ? ["ear", "tuner", "drill"] : ["ear", "tuner"], sub: PERSONALE ? [["ear", "Orecchio"], ["drill", "Suona"], ["tuner", "Accordatore"]] : [["ear", "Orecchio"], ["tuner", "Accordatore"]] },
 ];
@@ -8630,6 +8729,9 @@ $("chords").addEventListener("click", e => {
   if (chordSel != null) strum(current.chords[i].pcs, 0.32);
 });
 
+
+// sistema delle posizioni (CAGED, 3 note per corda, su una corda): si riparte dalla prima posizione
+$("scaleSys").addEventListener("change", e => { st.scaleSys = e.target.value; st.pos = st.scaleSys === "one" ? 1 : 0; save(); renderAll(); });
 // ===================== Suoni campionati della base =====================
 // =====================================================================
 // SOLO VERSIONE PERSONALE: suoni campionati della base, ascolto della chitarra, esercizi e playalong.
