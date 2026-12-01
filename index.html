@@ -1337,6 +1337,37 @@ main.tab-in > :not(.dock) { animation: tab-in .22s ease-out; }
 @media (max-width: 599px) { .ct-now { grid-template-columns: minmax(0, 1fr); } .ct-next { grid-template-columns: auto 1fr; align-items: center; } .ct-name { font-size: 44px; } }
 body.ch-train[data-tab="chords"] #now { display: none; }
 .ct-pick .bpm-in { width: 100%; }
+/* Allenati: passaggi fra forme, obiettivo, percorso, progressione */
+.chsvg g.n.pv circle { stroke: var(--fg); stroke-width: 3.5px; }
+.chsvg g.n.sh circle { stroke: var(--fg); stroke-width: 2.5px; stroke-dasharray: 4 2.5; }
+.chsvg g.n.gd circle { stroke: var(--fg); stroke-width: 2.5px; stroke-dasharray: 1.5 2.5; stroke-linecap: round; }
+.ct-tips { list-style: none; margin: 0; padding: 10px 12px; display: grid; gap: 6px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-l); font-size: 14px; }
+.ct-tips li { display: grid; grid-template-columns: 18px 1fr; gap: 8px; align-items: start; }
+.ct-mk { width: 14px; height: 14px; margin-top: 3px; border-radius: 50%; background: var(--surface); border: 3px solid var(--fg); box-sizing: border-box; }
+.ct-mk.sh { border-width: 2px; border-style: dashed; } .ct-mk.gd { border-width: 2px; border-style: dotted; } .ct-mk.no { border: 2px solid var(--muted); background: transparent; }
+.ct-goal { display: grid; gap: 4px; } .ct-goal small { color: var(--muted); }
+.ct-bar { height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.ct-bar span { display: block; height: 100%; background: var(--accent); border-radius: inherit; transition: width .3s; }
+.ct-sug { align-self: flex-start; }
+.ct-pathbox { border: 1px solid var(--line); border-radius: var(--r-l); padding: 8px 12px; }
+.ct-pathbox summary { cursor: pointer; font-weight: 600; } .ct-pathbox summary small { color: var(--muted); font-weight: 400; margin-left: 6px; }
+.ct-pathbox[open] { display: grid; gap: 10px; }
+.ct-path { display: flex; flex-wrap: wrap; gap: 6px; }
+.ct-chipw { display: inline-flex; align-items: center; }
+.ct-chip { min-height: 36px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); font: inherit; font-size: 14px; cursor: pointer; }
+.ct-chip b { color: var(--muted); font-weight: 600; margin-left: 2px; } .ct-chip em { font-style: normal; color: var(--muted); }
+.ct-chip.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.ct-chip.done { background: var(--accent-soft); } .ct-chip.done::before { content: "✓ "; }
+.ct-del { min-width: 32px; min-height: 32px; border: 0; background: none; color: var(--muted); cursor: pointer; }
+.ct-song { display: flex; flex-wrap: wrap; gap: 8px; } .ct-song input { flex: 1 1 180px; min-height: 40px; }
+.ct-row { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.ct-row span { display: grid; justify-items: center; min-width: 52px; padding: 4px 8px; border-radius: var(--r); border: 1px solid var(--line); font-weight: 600; }
+.ct-row span small { color: var(--muted); font-weight: 500; font-size: 11px; }
+.ct-row span.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); } .ct-row span.on small { color: inherit; opacity: .8; }
+.ct-left { font: 700 22px var(--font-mono); color: var(--fg); margin-left: 6px; font-variant-numeric: tabular-nums; }
+.ct-next { transition: opacity .1s, transform .1s; }
+.ct-next.soon { opacity: 1; transform: scale(1.06); } .ct-next.soon .ct-dia { border-color: var(--root); box-shadow: 0 0 0 2px var(--root); }
+.ct-next.soon .ct-left { color: var(--root); }
 
 /* volume generale */
 .vol { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -3437,7 +3468,7 @@ function chordInfoHtml(r, type) {
 
 // Diagramma di un accordo: verticale (corde in verticale, la più grave a sinistra)
 // oppure orizzontale (corde in orizzontale, la più grave in basso, come sul manico)
-function chordSvg(v, r, type) {
+function chordSvg(v, r, type, mk) {
   const tun = tuningObj().midi, nS = tun.length, s0 = v.findIndex(f => f >= 0);
   const notes = chordNoteMap(r, type, s0 >= 0 ? (tun[s0] + v[s0]) % 12 : null);
   const fr = v.filter(f => f > 0), hiF = fr.length ? Math.max(...fr) : 1, loF = fr.length ? Math.min(...fr) : 1;
@@ -3465,7 +3496,7 @@ function chordSvg(v, r, type) {
       if (f < 0) { h += `<text class="mark" x="${X(s)}" y="${padT - 12}">×</text>`; return; }
       const d = dot(s, f); if (!d) return;
       const y = f === 0 ? padT - 12 : padT + (f - start + 0.5) * rh, rad = f === 0 ? 8 : 10.5;
-      h += `<g class="${d.cls}" data-midi="${d.midi}" transform="translate(${X(s)},${y.toFixed(1)})"><circle r="${rad}"/><text${d.fs}>${f === 0 && d.label.length > 2 ? "" : d.label}</text></g>`;
+      h += `<g class="${d.cls}${mk && mk[s] ? " " + mk[s] : ""}" data-midi="${d.midi}" transform="translate(${X(s)},${y.toFixed(1)})"><circle r="${rad}"/><text${d.fs}>${f === 0 && d.label.length > 2 ? "" : d.label}</text></g>`;
     });
     return h + "</svg>";
   }
@@ -3485,7 +3516,7 @@ function chordSvg(v, r, type) {
     if (f < 0) { h += `<text class="mark" x="${X(padL - 14)}" y="${Y(s)}">×</text>`; return; }
     const d = dot(s, f); if (!d) return;
     const x = f === 0 ? X(padL - 14) : X(padL + (f - start + 0.5) * cw), rad = f === 0 ? 8 : 10;
-    h += `<g class="${d.cls}" data-midi="${d.midi}" transform="translate(${x.toFixed(1)},${Y(s)})"><circle r="${rad}"/><text${d.fs}>${f === 0 && d.label.length > 2 ? "" : d.label}</text></g>`;
+    h += `<g class="${d.cls}${mk && mk[s] ? " " + mk[s] : ""}" data-midi="${d.midi}" transform="translate(${x.toFixed(1)},${Y(s)})"><circle r="${rad}"/><text${d.fs}>${f === 0 && d.label.length > 2 ? "" : d.label}</text></g>`;
   });
   return h + "</svg>";
 }
@@ -3647,53 +3678,174 @@ function renderChordsTab() {
   $("chLegend").innerHTML = lib ? type.deg.map(d => `<span><i class="${st.colors !== "role" ? degClass(d) : d === "1" ? "r" : ""}"></i>${degLabel(d)}</span>`).join("") : "";
 }
 
-// ===================== Accordi: allenati (cambi in un minuto, cambi a tempo, forme a memoria) =====================
-// Tre esercizi sulle forme più usate. Le diteggiature vengono dalla libreria (forme CAGED, la versione aperta se c'è).
-// Record e ripassi restano salvati in st.ct (sul dispositivo).
+// ===================== Accordi: allenati =====================
+// Esercizi sulle forme più usate: cambi in un minuto, cambi a tempo, progressioni in tonalità (solo versione personale), forme a memoria.
+// Le diteggiature vengono dalla libreria (forme CAGED, la versione aperta se c'è). Record e ripassi restano in st.ct (sul dispositivo).
 const CT_CHORDS = [["C", 0, "maj"], ["D", 0, "maj"], ["E", 0, "maj"], ["G", 0, "maj"], ["A", 0, "maj"], ["A", 0, "min"], ["E", 0, "min"], ["D", 0, "min"],
   ["F", 0, "maj"], ["E", 0, "7"], ["A", 0, "7"], ["D", 0, "7"], ["G", 0, "7"], ["B", 0, "7"], ["C", 0, "7"], ["B", 0, "min"]];
 const CT_PROGS = [["C", "G", "Am", "F"], ["G", "D", "Em", "C"], ["A", "D", "E"], ["Am", "F", "C", "G"], ["E", "A", "B7"], ["D", "G", "A"], ["C", "Am", "Dm", "G7"], ["Em", "C", "G", "D"]];
 const CT_SETS = [["base", "Accordi aperti", 9], ["sett", "Con le settime", 15], ["tutti", "Tutti, anche Fa e Sim", 16]];
-if (!st.ct) st.ct = { ex: "min", a: "C", b: "G", prog: 0, bpm: 60, beats: 4, up: true, set: "base", best: {}, hist: [], mem: {} };
-const CT = { run: null };
+// Percorso dei cambi, dai più facili ai più difficili (sulla traccia dei corsi per principianti)
+const CT_PATH = [["A", "D"], ["D", "E"], ["A", "E"], ["Am", "E"], ["Am", "Dm"], ["Em", "D"], ["G", "C"], ["C", "Am"], ["G", "D"], ["Em", "C"],
+  ["G", "Em"], ["C", "F"], ["E7", "A"], ["A7", "D"], ["D7", "G"], ["G7", "C"], ["B7", "Em"], ["Bm", "G"], ["F", "Am"]];
+// Giri per gradi: [grado, tipo, numero romano]
+const CT_DEGPROGS = [
+  ["I – IV – V – I", [["1", "maj", "I"], ["4", "maj", "IV"], ["5", "maj", "V"], ["1", "maj", "I"]]],
+  ["I – V – vi – IV (pop)", [["1", "maj", "I"], ["5", "maj", "V"], ["6", "min", "vi"], ["4", "maj", "IV"]]],
+  ["vi – IV – I – V", [["6", "min", "vi"], ["4", "maj", "IV"], ["1", "maj", "I"], ["5", "maj", "V"]]],
+  ["I – vi – IV – V (anni '50)", [["1", "maj", "I"], ["6", "min", "vi"], ["4", "maj", "IV"], ["5", "maj", "V"]]],
+  ["ii – V – I (jazz)", [["2", "m7", "ii7"], ["5", "7", "V7"], ["1", "maj7", "Imaj7"], ["1", "maj7", "Imaj7"]]],
+  ["Blues in 12 battute", ["1", "1", "1", "1", "4", "4", "1", "1", "5", "4", "1", "5"].map(d => [d, "7", { 1: "I7", 4: "IV7", 5: "V7" }[d]])],
+  ["i – iv – v (minore)", [["1", "min", "i"], ["4", "min", "iv"], ["5", "min", "v"], ["1", "min", "i"]]],
+  ["i – VI – III – VII (minore)", [["1", "min", "i"], ["b6", "maj", "VI"], ["b3", "maj", "III"], ["b7", "maj", "VII"]]],
+  ["i – VII – VI – V (andalusa)", [["1", "min", "i"], ["b7", "maj", "VII"], ["b6", "maj", "VI"], ["5", "maj", "V"]]],
+];
+const CT_DEF = { ex: "min", a: "A", b: "D", prog: 0, bpm: 60, beats: 4, up: true, tmode: "up", set: "base", best: {}, hist: [], mem: {}, mine: [],
+  pk: 0, pp: 0, pbeats: 4, pbpm: 70, pup: false, drums: true, strum: true };
+st.ct = { ...CT_DEF, ...(st.ct && typeof st.ct === "object" ? st.ct : {}) };
+const CT = { run: null, msg: "" };
 const ctKey = c => c[0] + (c[1] > 0 ? "#" : c[1] < 0 ? "b" : "") + (c[2] === "maj" ? "" : c[2] === "min" ? "m" : c[2]);
 const ctFind = k => CT_CHORDS.find(c => ctKey(c) === k) || CT_CHORDS[0];
-function ctInfo(k) {
-  const c = ctFind(k), li = LETTERS.indexOf(c[0]), r = { li, acc: c[1], pc: mod12(LETTER_PC[li] + c[1]) }, type = ctById(c[2]);
-  const vs = cagedVoicings(r, type), open = vs.find(x => x.v.includes(0) && !x.v.slice(0).some(f => f > 4));
-  const v = (open || vs.sort((a, b) => a.lo - b.lo)[0])?.v || null;
-  return { k, r, type, v, name: chordName(r, type), midis: v ? v.map((f, s) => f >= 0 ? tuningObj().midi[s] + f : null).filter(m => m != null) : [] };
+const ctPk = (a, b) => [a, b].sort().join("-");         // La–Re e Re–La hanno lo stesso record
+// i record salvati prima come "a-b" passano alla chiave ordinata
+Object.keys(st.ct.best).forEach(k => { const [a, b] = k.split("-"), n = ctPk(a, b); if (n !== k) { st.ct.best[n] = Math.max(st.ct.best[n] || 0, st.ct.best[k]); delete st.ct.best[k]; } });
+function ctVoice(r, type) {
+  const vs = cagedVoicings(r, type), open = vs.find(x => x.v.includes(0) && !x.v.some(f => f > 4));
+  let v = (open || [...vs].sort((a, b) => a.lo - b.lo)[0])?.v || null;
+  if (!v) v = allVoicings(r, type)[0]?.v || null;
+  return { r, type, v, name: chordName(r, type), midis: v ? v.map((f, s) => f >= 0 ? tuningObj().midi[s] + f : null).filter(m => m != null) : [] };
 }
-const ctDiagram = (k, cls = "") => { const i = ctInfo(k); return `<div class="ct-dia ${cls}"><b>${i.name}</b>${i.v ? chordSvg(i.v, i.r, i.type) : ""}</div>`; };
+function ctInfo(k) {
+  const c = ctFind(k), li = LETTERS.indexOf(c[0]);
+  return { k, ...ctVoice({ li, acc: c[1], pc: mod12(LETTER_PC[li] + c[1]) }, ctById(c[2])) };
+}
+const ctDia = (i, cls = "", mk) => `<div class="ct-dia ${cls}"><b>${i.name}</b>${i.v ? chordSvg(i.v, i.r, i.type, mk) : ""}</div>`;
+const ctDiagram = (k, cls = "") => ctDia(ctInfo(k), cls);
 const ctOptions = sel => CT_CHORDS.map(c => { const k = ctKey(c); return `<option value="${k}"${k === sel ? " selected" : ""}>${ctInfo(k).name}</option>`; }).join("");
 function ctClick(t, strong) { try { drum("m", t, strong ? 1 : 0.7, ac().destination); } catch (e) {} }
 
+// ---- Il passaggio fra due forme: forme che si spostano in blocco, dita che restano, dita che scivolano
+function ctLink(va, vb) {
+  const mkA = {}, mkB = {}, tips = [], nS = va.length, sn = s => `${nS - s}ª`;
+  const fa = s => va[s] > 0, fb = s => vb[s] > 0;
+  // 1) la forma si sposta di una corda con gli stessi tasti (Mi → Lam, Sol → Do)
+  for (const d of [1, -1]) {
+    const src = [];
+    for (let s = 0; s < nS; s++) { const t = s + d; if (fa(s) && !mkA[s] && t >= 0 && t < nS && vb[t] === va[s] && !mkB[t]) src.push(s); }
+    // il tratto più lungo di corde vicine (una forma, non note sparse)
+    let run = [], cur = [];
+    src.forEach((s, i) => { cur = i && s - src[i - 1] === 1 ? cur.concat(s) : [s]; if (cur.length > run.length) run = cur; });
+    if (run.length >= 2) {
+      run.forEach(s => { mkA[s] = "sh"; mkB[s + d] = "sh"; });
+      tips.push({ c: "sh", t: `Le dita sulle corde ${run.map(sn).join(", ")} si spostano <b>insieme</b> di una corda verso le corde ${d > 0 ? "sottili" : "grosse"}, senza cambiare forma.` });
+    }
+  }
+  // 2) stesso tasto sulla stessa corda: il dito resta giù
+  for (let s = 0; s < nS; s++) if (fa(s) && fb(s) && va[s] === vb[s] && !mkA[s] && !mkB[s]) {
+    mkA[s] = mkB[s] = "pv"; tips.push({ c: "pv", t: `Tieni giù il dito sul ${va[s]}° tasto della ${sn(s)} corda: fa da <b>perno</b>.` });
+  }
+  // 3) stessa corda, tasto vicino: il dito scivola senza staccarsi
+  for (let s = 0; s < nS; s++) if (fa(s) && fb(s) && !mkA[s] && !mkB[s] && Math.abs(va[s] - vb[s]) === 1) {
+    mkA[s] = mkB[s] = "gd"; tips.push({ c: "gd", t: `Sulla ${sn(s)} corda fai <b>scivolare</b> il dito dal ${va[s]}° al ${vb[s]}° tasto, senza staccarlo.` });
+  }
+  if (!tips.length) tips.push({ c: "no", t: "Nessun punto in comune: stacca la mano, prepara la forma in aria e appoggia <b>tutte le dita insieme</b>." });
+  return { a: mkA, b: mkB, tips };
+}
+const ctTips = L => `<ul class="ct-tips">${L.tips.map(x => `<li><i class="ct-mk ${x.c}"></i><span>${x.t}</span></li>`).join("")}</ul>`;
+function ctPairHtml(ia, ib) {
+  if (!PERSONALE || !ia.v || !ib.v) return `<div class="ct-pair">${ctDia(ia)}${ctDia(ib)}</div>`;
+  const L = ctLink(ia.v, ib.v);
+  return `<div class="ct-pair">${ctDia(ia, "", L.a)}${ctDia(ib, "", L.b)}</div>${ctTips(L)}`;
+}
+
+// ---- Un minuto: obiettivo 60, percorso, coppia consigliata (la più debole fra quelle provate, altrimenti la prossima del percorso)
+const ctPairs = () => CT_PATH.map(([a, b]) => ({ a, b })).concat(st.ct.mine.map((m, i) => ({ ...m, mi: i })));
+const ctBest = p => st.ct.best[ctPk(p.a, p.b)] || 0;
+function ctSuggest() {
+  const tried = ctPairs().filter(p => ctBest(p) > 0 && ctBest(p) < 60);
+  if (tried.length) return tried.sort((x, y) => ctBest(x) - ctBest(y))[0];
+  return ctPairs().find(p => !ctBest(p)) || null;
+}
+function ctMinExtra() {
+  const T = st.ct, pk = ctPk(T.a, T.b), best = T.best[pk] || 0, sug = ctSuggest(), cur = p => ctPk(p.a, p.b) === pk;
+  const chip = p => { const b = ctBest(p);
+    return `<span class="ct-chipw"><button type="button" class="ct-chip${cur(p) ? " on" : ""}${b >= 60 ? " done" : ""}" data-ctpair="${p.a}|${p.b}">${p.song ? `<em>${esc(p.song)}</em> ` : ""}${ctInfo(p.a).name}–${ctInfo(p.b).name}${b ? ` <b>${b}</b>` : ""}</button>${p.mi != null ? `<button type="button" class="ct-del" data-ctdel="${p.mi}" aria-label="Togli">✕</button>` : ""}</span>`; };
+  const all = ctPairs(), mine = all.filter(p => p.mi != null);
+  return `<div class="ct-goal"><div class="ct-bar"><span style="width:${Math.min(100, best / 60 * 100).toFixed(1)}%"></span></div>
+      <small>${best >= 60 ? "✓ Coppia padroneggiata: 60 cambi al minuto, uno al secondo." : `Obiettivo: 60 cambi al minuto. ${best ? `Ti mancano ${60 - best}.` : "Fai la prima prova."}`}</small></div>
+    ${sug && !cur(sug) ? `<button type="button" class="btn ct-sug" data-ctpair="${sug.a}|${sug.b}">Consigliata: ${ctInfo(sug.a).name}–${ctInfo(sug.b).name}${ctBest(sug) ? ` (record ${ctBest(sug)})` : " (nuova)"}</button>` : ""}
+    <details class="ct-pathbox"${T.pathOpen ? " open" : ""}><summary>Percorso dei cambi <small>${all.filter(p => ctBest(p) >= 60).length} su ${all.length} padroneggiati</small></summary>
+      <div class="ct-path">${CT_PATH.map(([a, b]) => chip({ a, b })).join("")}</div>
+      ${mine.length ? `<span class="label">Dai tuoi brani</span><div class="ct-path">${mine.map(chip).join("")}</div>` : ""}
+      <div class="ct-song"><input id="ctSong" type="text" maxlength="40" placeholder="Brano con il cambio ${ctInfo(T.a).name}–${ctInfo(T.b).name}"><button class="btn" type="button" data-ctgo="song">+ Salva la coppia</button></div>
+    </details>`;
+}
+
+// ---- Progressione in tonalità
+function ctProgSeq() {
+  const T = st.ct, root = rootFrom(T.pk), P = CT_DEGPROGS[T.pp] || CT_DEGPROGS[0];
+  return P[1].map(([d, t, rom]) => { const n = spell(root.li, root.pc, d); return { ...ctVoice({ li: n.li, acc: n.acc, pc: n.pc }, ctById(t)), rom }; });
+}
+// sequenza dell'esercizio a tempo: la coppia (personale) o un giro di accordi aperti (Fretroot)
+const ctTempoSeq = () => PERSONALE ? [ctInfo(st.ct.a), ctInfo(st.ct.b)] : (CT_PROGS[st.ct.prog] || CT_PROGS[0]).map(ctInfo);
+
+// riquadro "adesso / poi" con battiti e conto alla rovescia
+function ctNowHtml(seq, run, beats) {
+  const ci = run ? run.ci : 0, cur = seq[ci], nxt = seq[(ci + 1) % seq.length], beat = run ? run.beat : -1;
+  const L = PERSONALE && cur.v && nxt.v && cur.v.join() !== nxt.v.join() ? ctLink(cur.v, nxt.v) : null;
+  return `<div class="ct-now">${ctDia(cur, "big", L?.a)}<div class="ct-next${run && beat === beats - 1 ? " soon" : ""}"><span class="label">Poi <b class="ct-left" id="ctLeft">${run && beat >= 0 ? beats - beat : ""}</b></span>${ctDia(nxt, "small", L?.b)}</div></div>
+    <div class="ct-beats" id="ctBeats">${Array.from({ length: beats }, (_, i) => `<i class="${beat === i ? "on" : ""}${i === 0 ? " one" : ""}"></i>`).join("")}</div>
+    ${L && !run ? ctTips(L) : ""}`;
+}
+const ctStatus = r => !r ? "" : !r.started ? "Conteggio…" : r.mode === "ladder" ? `Gradino ${r.rung + 1} di 4 · ${r.bpm} BPM` : `${r.bpm} BPM · giro ${r.lap + 1}`;
+const ctStopBar = run => `<div class="ct-go"><button class="btn primary ct-big" type="button" data-ctgo="stop">■ Ferma</button><span class="ct-best" id="ctStat">${ctStatus(run)}</span></div>`;
+
 function ctRender() {
   const T = st.ct, el = $("chTrain"); if (!el) return;
-  const seg = `<div class="seg ct-ex" role="tablist">${[["min", "Un minuto"], ["tempo", "A tempo"], ["mem", "A memoria"]].map(([v, n]) => `<button data-ctex="${v}" aria-pressed="${T.ex === v}">${n}</button>`).join("")}</div>`;
+  const EX = PERSONALE ? [["min", "Un minuto"], ["tempo", "A tempo"], ["prog", "Progressione"], ["mem", "A memoria"]] : [["min", "Un minuto"], ["tempo", "A tempo"], ["mem", "A memoria"]];
+  if (!EX.some(x => x[0] === T.ex)) T.ex = "min";
+  const seg = `<div class="seg ct-ex" role="tablist">${EX.map(([v, n]) => `<button data-ctex="${v}" aria-pressed="${T.ex === v}">${n}</button>`).join("")}</div>`;
+  const msg = CT.msg; CT.msg = "";
   let body = "";
   if (T.ex === "min") {
-    const key = T.a + "-" + T.b, best = T.best[key] || 0, run = CT.run?.kind === "min" ? CT.run : null;
+    const best = T.best[ctPk(T.a, T.b)] || 0, run = CT.run?.kind === "min" ? CT.run : null;
     body = `${run ? "" : `<p class="hint">Cambia da un accordo all'altro più volte che puoi in un minuto, pulito: a ogni cambio riuscito tocca il riquadro grande. È il modo più veloce per sciogliere i passaggi difficili.</p>`}
       <div class="ct-pick"${run ? " hidden" : ""}><label class="field"><span class="label">Primo accordo</span><select data-ct="a">${ctOptions(T.a)}</select></label>
         <label class="field"><span class="label">Secondo accordo</span><select data-ct="b">${ctOptions(T.b)}</select></label></div>
-      <div class="ct-pair">${ctDiagram(T.a)}${ctDiagram(T.b)}</div>
+      ${!run && PERSONALE ? ctMinExtra() : ""}
+      ${run ? `<div class="ct-pair">${ctDiagram(T.a)}${ctDiagram(T.b)}</div>` : ctPairHtml(ctInfo(T.a), ctInfo(T.b))}
       ${run ? `<button class="ct-tap" id="ctTap" type="button" data-ctgo="tap"><span class="ct-time" id="ctTime">${run.left}</span><span class="ct-count" id="ctCount">${run.n}</span><small>tocca a ogni cambio</small></button>
         <button class="btn" type="button" data-ctgo="stop">■ Ferma</button>`
-      : `<div class="ct-go"><button class="btn primary ct-big" type="button" data-ctgo="min">▶ Inizia: 60 secondi</button><span class="ct-best">Record ${ctInfo(T.a).name} – ${ctInfo(T.b).name}: <b>${best || "–"}</b></span></div>`}
+      : `<div class="ct-go"><button class="btn primary ct-big" type="button" data-ctgo="min">▶ Inizia: 60 secondi</button><span class="ct-best">${msg || `Record ${ctInfo(T.a).name} – ${ctInfo(T.b).name}: <b>${best || "–"}</b>`}</span></div>`}
       ${T.hist.length ? `<div class="ct-hist"><span class="label">Ultime prove</span>${T.hist.slice(0, 6).map(h => `<span>${h.p}: <b>${h.n}</b> <small>${h.d}</small></span>`).join("")}</div>` : ""}`;
   } else if (T.ex === "tempo") {
-    const run = CT.run?.kind === "tempo" ? CT.run : null, prog = CT_PROGS[T.prog] || CT_PROGS[0];
-    const cur = run ? prog[run.ci] : prog[0], nxt = run ? prog[(run.ci + 1) % prog.length] : prog[1 % prog.length];
-    body = `<p class="hint">Il metronomo batte e l'accordo cambia ogni ${T.beats} battiti: arriva sul nuovo accordo esattamente sull'uno. Se tieni il passo, il tempo sale da solo a ogni giro.</p>
-      <div class="ct-pick"><label class="field"><span class="label">Giro di accordi</span><select data-ct="prog">${CT_PROGS.map((p, i) => `<option value="${i}"${i === T.prog ? " selected" : ""}>${p.map(k => ctInfo(k).name).join(" – ")}</option>`).join("")}</select></label>
-        <label class="field"><span class="label">Battiti per accordo</span><select data-ct="beats">${[4, 2, 8].map(b => `<option value="${b}"${b === T.beats ? " selected" : ""}>${b}</option>`).join("")}</select></label>
-        <label class="field"><span class="label">Tempo (BPM)</span><input class="bpm-in" type="number" data-ct="bpm" min="30" max="200" step="5" inputmode="numeric" value="${run ? run.bpm : T.bpm}"></label>
-        <label class="check"><input type="checkbox" data-ct="up"${T.up ? " checked" : ""}> Accelera di 5 BPM a ogni giro</label></div>
-      <div class="ct-now">${ctDiagram(cur, "big")}<div class="ct-next"><span class="label">Poi</span>${ctDiagram(nxt, "small")}</div></div>
-      <div class="ct-beats" id="ctBeats">${Array.from({ length: T.beats }, (_, i) => `<i class="${run && run.beat === i ? "on" : ""}${i === 0 ? " one" : ""}"></i>`).join("")}</div>
-      <div class="ct-go">${run ? `<button class="btn primary ct-big" type="button" data-ctgo="stop">■ Ferma</button><span class="ct-best">${run.count > 0 ? "" : "Conteggio… "}${run.bpm} BPM · giro ${run.lap + 1}</span>`
-        : `<button class="btn primary ct-big" type="button" data-ctgo="tempo">▶ Inizia</button>`}</div>`;
+    const run = CT.run?.kind === "tempo" ? CT.run : null, seq = run ? run.seq : ctTempoSeq();
+    const beatsOpt = PERSONALE ? [4, 2, 1] : [4, 2, 8];
+    body = PERSONALE
+      ? `<p class="hint">Il metronomo batte e cambi accordo ogni ${T.beats === 1 ? "battito" : T.beats + " battiti"}: arriva sulla nuova forma esattamente sull'uno. Parti lento e pulito; la scala di tempo ti fa suonare un minuto per gradino, salendo di 10 BPM (60, 70, 80, 90).</p>`
+      : `<p class="hint">Il metronomo batte e l'accordo cambia ogni ${T.beats} battiti: arriva sul nuovo accordo esattamente sull'uno. Se tieni il passo, il tempo sale da solo a ogni giro.</p>`;
+    body += `<div class="ct-pick"${run ? " hidden" : ""}>${PERSONALE
+        ? `<label class="field"><span class="label">Primo accordo</span><select data-ct="a">${ctOptions(T.a)}</select></label><label class="field"><span class="label">Secondo accordo</span><select data-ct="b">${ctOptions(T.b)}</select></label>`
+        : `<label class="field"><span class="label">Giro di accordi</span><select data-ct="prog">${CT_PROGS.map((p, i) => `<option value="${i}"${i === T.prog ? " selected" : ""}>${p.map(k => ctInfo(k).name).join(" – ")}</option>`).join("")}</select></label>`}
+        <label class="field"><span class="label">Battiti per accordo</span><select data-ct="beats">${beatsOpt.map(b => `<option value="${b}"${b === T.beats ? " selected" : ""}>${b}</option>`).join("")}</select></label>
+        <label class="field"><span class="label">Tempo (BPM)</span><input class="bpm-in" type="number" data-ct="bpm" min="30" max="200" step="5" inputmode="numeric" value="${T.bpm}"></label>
+        ${PERSONALE ? `<label class="field"><span class="label">Andamento</span><select data-ct="tmode">${[["up", "+5 BPM a ogni giro"], ["ladder", "Scala: +10 BPM ogni minuto (4 min)"], ["fix", "Tempo fisso"]].map(([v, n]) => `<option value="${v}"${v === T.tmode ? " selected" : ""}>${n}</option>`).join("")}</select></label>`
+        : `<label class="check"><input type="checkbox" data-ct="up"${T.up ? " checked" : ""}> Accelera di 5 BPM a ogni giro</label>`}</div>
+      ${ctNowHtml(seq, run, run ? run.beats : T.beats)}
+      ${run ? ctStopBar(run) : `<div class="ct-go"><button class="btn primary ct-big" type="button" data-ctgo="tempo">▶ Inizia</button>${msg ? `<span class="ct-best">${msg}</span>` : ""}</div>`}`;
+  } else if (T.ex === "prog") {
+    const run = CT.run?.kind === "prog" ? CT.run : null, seq = run ? run.seq : ctProgSeq(), ci = run ? run.ci : -1;
+    body = `<p class="hint">Un giro vero, nella tonalità che scegli, con la batteria e l'accordo che suona sull'uno. Il numero accanto a "Poi" conta i battiti che mancano al cambio: sull'ultimo il prossimo accordo si illumina.</p>
+      <div class="ct-pick"${run ? " hidden" : ""}><label class="field"><span class="label">Tonalità</span><select data-ct="pk">${ROOTS.map((_, i) => `<option value="${i}"${i === T.pk ? " selected" : ""}>${noteName(rootFrom(i))}</option>`).join("")}</select></label>
+        <label class="field"><span class="label">Giro</span><select data-ct="pp">${CT_DEGPROGS.map((p, i) => `<option value="${i}"${i === T.pp ? " selected" : ""}>${p[0]}</option>`).join("")}</select></label>
+        <label class="field"><span class="label">Battiti per accordo</span><select data-ct="pbeats">${[4, 2, 8].map(b => `<option value="${b}"${b === T.pbeats ? " selected" : ""}>${b}</option>`).join("")}</select></label>
+        <label class="field"><span class="label">Tempo (BPM)</span><input class="bpm-in" type="number" data-ct="pbpm" min="30" max="200" step="5" inputmode="numeric" value="${T.pbpm}"></label>
+        <label class="check"><input type="checkbox" data-ct="drums"${T.drums ? " checked" : ""}> Batteria</label>
+        <label class="check"><input type="checkbox" data-ct="strum"${T.strum ? " checked" : ""}> Suona l'accordo sull'uno</label>
+        <label class="check"><input type="checkbox" data-ct="pup"${T.pup ? " checked" : ""}> +5 BPM a ogni giro</label></div>
+      <div class="ct-row">${seq.map((c, i) => `<span class="${i === ci ? "on" : ""}"><small>${c.rom}</small>${c.name}</span>`).join("")}</div>
+      ${ctNowHtml(seq, run, run ? run.beats : T.pbeats)}
+      ${run ? ctStopBar(run) : `<div class="ct-go"><button class="btn primary ct-big" type="button" data-ctgo="prog">▶ Inizia</button></div>`}`;
   } else {
     const set = CT_SETS.find(s => s[0] === T.set) || CT_SETS[0], m = CT.mem || (CT.mem = { k: ctMemPick(), shown: false, ok: 0, tot: 0 });
     body = `<p class="hint">Leggi il nome, prendi la forma sulla chitarra senza guardare, poi controlla. Gli accordi che sbagli tornano più spesso.</p>
@@ -3716,17 +3868,17 @@ function ctStop() {
   if (!CT.run) return;
   clearInterval(CT.run.tm); const r = CT.run; CT.run = null;
   if (r.kind === "min" && r.done) {
-    const T = st.ct, key = T.a + "-" + T.b, rec = r.n > (T.best[key] || 0);
+    const T = st.ct, key = ctPk(T.a, T.b), rec = r.n > (T.best[key] || 0);
     if (rec) T.best[key] = r.n;
     T.hist.unshift({ p: `${ctInfo(T.a).name}–${ctInfo(T.b).name}`, n: r.n, d: new Date().toLocaleDateString("it-IT", { day: "numeric", month: "short" }) }); T.hist = T.hist.slice(0, 12);
-    save(); ctRender();
-    const best = $("chTrain").querySelector(".ct-best"); if (best) best.innerHTML = `${rec ? "Nuovo record! " : ""}${r.n} cambi · record: <b>${T.best[key]}</b>`;
-    return;
+    CT.msg = `${rec ? "Nuovo record! " : ""}${r.n} cambi · record: <b>${T.best[key]}</b>${r.n >= 60 && rec ? " · coppia padroneggiata" : ""}`;
+    save();
   }
+  if (r.finished) CT.msg = `Scala completata: 4 minuti, fino a <b>${r.bpm}</b> BPM.`;
   ctRender();
 }
 function ctStartMin() {
-  ctStop(); ac().resume?.();
+  ctStop(); CT.msg = ""; ac().resume?.();
   CT.run = { kind: "min", n: 0, left: 60, t0: performance.now() };
   ctClick(ac().currentTime + 0.02, true);
   CT.run.tm = setInterval(() => {
@@ -3737,41 +3889,68 @@ function ctStartMin() {
   }, 100);
   ctRender(); setTimeout(() => $("ctTap")?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
 }
-// metronomo con anticipo: i click si programmano sull'orologio dell'audio, la grafica li segue
-function ctStartTempo() {
-  ctStop(); const c = ac(); c.resume?.();
-  const T = st.ct, prog = CT_PROGS[T.prog] || CT_PROGS[0];
-  const r = CT.run = { kind: "tempo", bpm: Math.max(30, Math.min(200, +T.bpm || 60)), ci: 0, beat: -1, count: -4, lap: 0, next: c.currentTime + 0.15, q: [] };
-  const step = () => {
-    if (CT.run !== r) return;
-    while (r.next < c.currentTime + 0.12) {
-      const t = r.next, cnt = r.count;
-      ctClick(t, cnt < 0 ? cnt === -4 : (cnt % T.beats) === 0);
-      r.q.push({ t, cnt });
-      r.count++; r.next += 60 / r.bpm;
-    }
-    while (r.q.length && r.q[0].t <= c.currentTime + 0.01) {
-      const { cnt } = r.q.shift();
-      if (cnt < 0) { r.beat = -1; }
-      else {
-        r.beat = cnt % T.beats; const ci = Math.floor(cnt / T.beats) % prog.length, lap = Math.floor(cnt / (T.beats * prog.length));
-        if (lap !== r.lap && T.up) { r.lap = lap; r.bpm = Math.min(200, r.bpm + 5); }
-        r.lap = lap;
-        if (ci !== r.ci || r.beat === 0 && cnt === 0) { r.ci = ci; ctRender(); continue; }
+// Metronomo con anticipo: i colpi si programmano sull'orologio dell'audio, la grafica li segue.
+// o = { seq, beats, bpm, mode: "up" | "ladder" | "fix", drums, strum }
+function ctStartRun(kind, o) {
+  ctStop(); CT.msg = ""; const c = ac(); c.resume?.();
+  const dest = c.destination;
+  const r = CT.run = { kind, ...o, bpm: Math.max(30, Math.min(200, +o.bpm || 60)), ci: 0, beat: -1, count: -4, lap: 0, rung: 0, rungT: 0, next: c.currentTime + 0.15, q: [] };
+  const sched = () => {
+    while (r.next < c.currentTime + 0.12 && !r.endAt) {
+      const t = r.next, cnt = r.count, bpc = r.beats * r.seq.length;
+      if (cnt >= 0) {
+        if (cnt === 0) r.rungT = t;
+        if (cnt > 0 && cnt % bpc === 0) { r.lap++; if (r.mode === "up") r.bpm = Math.min(200, r.bpm + 5); }
+        if (r.mode === "ladder" && cnt > 0 && cnt % r.beats === 0 && t - r.rungT >= 60) {
+          if (r.rung >= 3) { r.endAt = t; ctClick(t, true); r.q.push({ t, end: true }); break; }
+          r.rung++; r.bpm = Math.min(200, r.bpm + 10); r.rungT = t;
+        }
       }
+      const spb = 60 / r.bpm, b = cnt < 0 ? -1 : cnt % r.beats, ci = cnt < 0 ? 0 : Math.floor(cnt / r.beats) % r.seq.length;
+      if (cnt < 0) ctClick(t, cnt === -4);
+      else if (r.drums) {
+        const g = cnt % 4;
+        try { drum(g % 2 ? "s" : "k", t, g % 2 ? 0.7 : 0.9, dest); drum("h", t, 0.6, dest); drum("h", t + spb / 2, 0.4, dest); } catch (e) {}
+      } else ctClick(t, b === 0);
+      if (cnt >= 0 && b === 0 && r.strum) r.seq[ci].midis.forEach((m, k) => { try { pluckAt(m, t + k * 0.012, 0.22, r.beats * spb * 0.92, dest); } catch (e) {} });
+      r.q.push({ t, cnt, b, ci, bpm: r.bpm, lap: r.lap, rung: r.rung });
+      r.count++; r.next += spb;
+    }
+    while (CT.run === r && r.q.length && r.q[0].t <= c.currentTime + 0.01) {
+      const ev = r.q.shift();
+      if (ev.end) { r.finished = true; ctStop(); return; }
+      if (ev.cnt < 0) { r.beat = -1; continue; }
+      const chg = !r.started || ev.ci !== r.ci; r.started = true; r.beat = ev.b; r.ci = ev.ci;
+      if (chg) { ctRender(); continue; }
+      const stat = $("ctStat"); if (stat) stat.textContent = ctStatus({ ...r, bpm: ev.bpm, lap: ev.lap, rung: ev.rung });
       $("ctBeats")?.querySelectorAll("i").forEach((d, i) => d.classList.toggle("on", i === r.beat));
+      const left = $("ctLeft"); if (left) left.textContent = r.beats - r.beat;
+      $("chTrain")?.querySelector(".ct-next")?.classList.toggle("soon", r.beat === r.beats - 1);
     }
   };
-  r.tm = setInterval(step, 25); step(); ctRender();
+  r.tm = setInterval(sched, 25); sched(); ctRender();
 }
+const ctStartTempo = () => { const T = st.ct; ctStartRun("tempo", { seq: ctTempoSeq(), beats: T.beats, bpm: T.bpm, mode: PERSONALE ? T.tmode : T.up ? "up" : "fix", drums: false, strum: false }); };
+const ctStartProg = () => { const T = st.ct; ctStartRun("prog", { seq: ctProgSeq(), beats: T.pbeats, bpm: T.pbpm, mode: T.pup ? "up" : "fix", drums: T.drums, strum: T.strum }); };
+
 document.addEventListener("click", e => {
   const ex = e.target.closest("[data-ctex]");
-  if (ex) { ctStop(); st.ct.ex = ex.dataset.ctex; save(); ctRender(); return; }
+  if (ex) { ctStop(); CT.msg = ""; st.ct.ex = ex.dataset.ctex; save(); ctRender(); return; }
+  const T = st.ct;
+  const pr = e.target.closest("[data-ctpair]");
+  if (pr && pr.closest("#chTrain")) { ctStop(); CT.msg = ""; [T.a, T.b] = pr.dataset.ctpair.split("|"); save(); ctRender(); return; }
+  const dl = e.target.closest("[data-ctdel]");
+  if (dl && dl.closest("#chTrain")) { T.mine.splice(+dl.dataset.ctdel, 1); save(); ctRender(); return; }
   const b = e.target.closest("[data-ctgo]"); if (!b || !b.closest("#chTrain")) return;
-  const g = b.dataset.ctgo, T = st.ct;
+  const g = b.dataset.ctgo;
   if (g === "min") ctStartMin();
   else if (g === "tempo") ctStartTempo();
+  else if (g === "prog") ctStartProg();
   else if (g === "stop") ctStop();
+  else if (g === "song") {
+    const name = ($("ctSong")?.value || "").trim(); if (!name) { $("ctSong")?.focus(); return; }
+    T.mine.push({ a: T.a, b: T.b, song: name }); T.pathOpen = true; save(); ctRender();
+  }
   else if (g === "tap" && CT.run?.kind === "min") { CT.run.n++; $("ctCount").textContent = CT.run.n; b.classList.remove("hit"); void b.offsetWidth; b.classList.add("hit"); }
   else if (g === "memshow") { CT.mem.shown = true; playVoicing(ctInfo(CT.mem.k).midis); ctRender(); }
   else if (g === "memok" || g === "memno") {
@@ -3779,15 +3958,18 @@ document.addEventListener("click", e => {
     save(); CT.mem.k = ctMemPick(); CT.mem.shown = false; ctRender();
   }
 });
+// il riquadro del percorso ricorda se era aperto; Invio nel nome del brano salva la coppia
+document.addEventListener("toggle", e => { if (e.target.classList?.contains("ct-pathbox")) { st.ct.pathOpen = e.target.open; save(); } }, true);
+document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "ctSong") { e.preventDefault(); $("chTrain").querySelector('[data-ctgo="song"]')?.click(); } });
 document.addEventListener("change", e => {
   const f = e.target.closest("[data-ct]"); if (!f || !f.closest("#chTrain")) return;
   const T = st.ct, k = f.dataset.ct;
-  if (k === "up") T.up = f.checked;
-  else if (k === "bpm") T.bpm = Math.max(30, Math.min(200, Math.round(+f.value || 60)));
-  else if (k === "prog" || k === "beats") T[k] = +f.value;
+  if (["up", "drums", "strum", "pup"].includes(k)) T[k] = f.checked;
+  else if (k === "bpm" || k === "pbpm") T[k] = Math.max(30, Math.min(200, Math.round(+f.value || 60)));
+  else if (["prog", "beats", "pk", "pp", "pbeats"].includes(k)) T[k] = +f.value;
   else T[k] = f.value;
   if (k === "set") CT.mem = null;
-  save(); if (CT.run && k !== "up") ctStop(); else ctRender();
+  CT.msg = ""; save(); if (CT.run) ctStop(); else ctRender();
 });
 // chi lascia la sezione ferma l'esercizio
 addEventListener("hashchange", () => { if (st.tab !== "chords" || st.chSub !== "train") ctStop(); });
