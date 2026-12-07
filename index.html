@@ -1636,12 +1636,12 @@ body.ch-train[data-tab="chords"] #now { display: none; }
           <div class="grp"><label class="btn file-btn" id="vdFileBtn" data-only="personale">Apri un video<input type="file" id="vdFile" accept="video/*,.mp4,.mov,.webm,.mkv,.m4v"></label></div></div>
         <form class="vd-yt" id="vdYtForm"><input type="url" id="vdYtUrl" placeholder="Link di YouTube (youtube.com/watch?v=… o youtu.be/…)" autocomplete="off"><button class="btn" type="submit">Apri</button></form>
         <p class="hint" id="vdHint">Apri un video dal dispositivo o incolla un link di YouTube: rallenta, vai avanti un fotogramma alla volta e ingrandisci la mano sul manico per vedere gli accordi.</p>
-        <p class="hint help">Zoom: rotella del mouse, pizzico con due dita o i pulsanti − +; trascina per spostarti, doppio tocco per ingrandire o tornare indietro. A video fermo, le frecce ← → vanno di un fotogramma. "Segui il brano" (solo per i video dal dispositivo) fa andare il video insieme al brano aperto: velocità, salti e tratto da ripetere del lettore valgono anche per il video. Da YouTube si può guardare, rallentare e ingrandire, ma le regole di YouTube non permettono di leggerne l'audio o le immagini, quindi niente riconoscimento degli accordi dal video.</p>
+        <p class="hint help" id="vdHelp">Zoom: rotella del mouse, pizzico con due dita o i pulsanti − +; trascina per spostarti, doppio tocco per ingrandire o tornare indietro. A video fermo, le frecce ← → vanno di un fotogramma. "Segui il brano" (solo per i video dal dispositivo) fa andare il video insieme al brano aperto: velocità, salti e tratto da ripetere del lettore valgono anche per il video. Da YouTube si può guardare, rallentare e ingrandire, ma le regole di YouTube non permettono di leggerne l'audio o le immagini, quindi niente riconoscimento degli accordi dal video.</p>
         <div class="vd-wrap" id="vdWrap" hidden>
           <div class="vd-stage" id="vdStage">
             <div class="vd-inner" id="vdInner"><video id="vdEl" playsinline preload="auto" hidden></video><div id="vdYt" hidden></div></div>
-            <div class="vd-hit" id="vdHit" aria-label="Video: trascina per spostarti, rotella o pizzico per ingrandire"></div>
-            <span class="vd-zoom" id="vdZoomLbl" hidden></span>
+            <div class="vd-hit" id="vdHit" data-only="personale" aria-label="Video: trascina per spostarti, rotella o pizzico per ingrandire"></div>
+            <span class="vd-zoom" id="vdZoomLbl" data-only="personale" hidden></span>
           </div>
           <input type="range" id="vdSeek" class="vd-seek" min="0" max="1000" step="1" value="0" aria-label="Posizione nel video">
           <div class="vd-bar">
@@ -1652,9 +1652,9 @@ body.ch-train[data-tab="chords"] #now { display: none; }
               <button class="btn icon" type="button" id="vdNext" aria-label="Fotogramma successivo"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 5v14"/><path d="M6 6l8 6-8 6z" fill="currentColor"/></svg></button>
             </div>
             <label class="field vd-speed"><span class="label">Velocità</span><select id="vdRate"><option value="0.25">0,25×</option><option value="0.5">0,5×</option><option value="0.75">0,75×</option><option value="1" selected>1×</option></select></label>
-            <div class="grp" role="group" aria-label="Zoom"><button class="btn icon" type="button" id="vdZoomOut" aria-label="Riduci">−</button><button class="btn" type="button" id="vdZoomReset">1×</button><button class="btn icon" type="button" id="vdZoomIn" aria-label="Ingrandisci">+</button></div>
+            <div class="grp" role="group" aria-label="Zoom" data-only="personale"><button class="btn icon" type="button" id="vdZoomOut" aria-label="Riduci">−</button><button class="btn" type="button" id="vdZoomReset">1×</button><button class="btn icon" type="button" id="vdZoomIn" aria-label="Ingrandisci">+</button></div>
             <div class="grp" role="group" aria-label="Tratto da ripetere"><button class="btn" type="button" id="vdA">A</button><button class="btn" type="button" id="vdB">B</button><button class="btn icon" type="button" id="vdABx" aria-label="Togli il tratto" hidden>✕</button></div>
-            <label class="check"><input type="checkbox" id="vdMirror"> Specchio</label>
+            <label class="check" data-only="personale"><input type="checkbox" id="vdMirror"> Specchio</label>
             <label class="check" id="vdFollowF" hidden><input type="checkbox" id="vdFollow"> Segui il brano</label>
             <button class="btn icon" type="button" id="vdClose" aria-label="Chiudi il video">✕</button>
           </div>
@@ -7953,7 +7953,7 @@ $("plPrep").addEventListener("click", e => {
 
 // ===================== Video: dal dispositivo o da YouTube, rallentato, fotogramma per fotogramma, ingrandito =====================
 // Un solo lettore con due motori: <video> per i file (controllo completo, può seguire il brano) e il lettore ufficiale
-// di YouTube (iframe, dominio youtube-nocookie) per i link. Lo zoom sposta e ingrandisce la cornice: va bene per entrambi.
+// di YouTube (iframe, dominio youtube-nocookie) per i link. Lo zoom sposta e ingrandisce la cornice (solo versione personale).
 var VD = { kind: null, yt: null, ytReady: false, url: null, z: 1, tx: 0, ty: 0, A: null, B: null, fps: 30, raf: 0, ptrs: new Map(), pinch: null, drag: null };
 const vdEl = $("vdEl");
 const vdT = () => VD.kind === "file" ? vdEl.currentTime : VD.kind === "yt" && VD.ytReady ? VD.yt.getCurrentTime() : 0;
@@ -8031,7 +8031,10 @@ function vdLoop() {
   VD.raf = requestAnimationFrame(tick);
 }
 // --- zoom e spostamento
+// In Fretroot c'è solo YouTube: niente zoom, specchio o livelli sopra il riproduttore (le regole di YouTube
+// non permettono di modificarlo o coprirlo), quindi la cornice resta sempre com'è.
 function vdApply() {
+  if (!PERSONALE) { VD.z = 1; VD.tx = VD.ty = 0; $("vdMirror").checked = false; }
   const st2 = $("vdStage"), W = st2.clientWidth, H = st2.clientHeight;
   VD.z = Math.max(1, Math.min(6, VD.z));
   VD.tx = Math.min(0, Math.max(W - W * VD.z, VD.tx)); VD.ty = Math.min(0, Math.max(H - H * VD.z, VD.ty));
@@ -8041,6 +8044,7 @@ function vdApply() {
   vdUi();
 }
 function vdZoomAt(f, cx, cy) {                           // f = fattore, (cx, cy) = punto fermo nel riquadro
+  if (!PERSONALE) return;
   const z0 = VD.z, z1 = Math.max(1, Math.min(6, z0 * f)); if (z1 === z0) return;
   VD.tx = cx - (cx - VD.tx) * z1 / z0; VD.ty = cy - (cy - VD.ty) * z1 / z0; VD.z = z1; vdApply();
 }
@@ -8138,7 +8142,10 @@ $("vdClose").addEventListener("click", () => {
 });
 function vdSave() { try { localStorage.setItem(PL.key + ":vdopt", JSON.stringify({ follow: $("vdFollow").checked, off: VD.off || 0 })); } catch (e) {} }
 // al cambio di brano: si riapre il suo video (file salvato o link)
-if (!PERSONALE) $("vdHint").textContent = "Incolla un link di YouTube: rallenta, vai avanti un fotogramma alla volta e ingrandisci la mano sul manico per vedere gli accordi.";
+if (!PERSONALE) {
+  $("vdHint").textContent = "Incolla un link di YouTube: rallenta e vai avanti un fotogramma alla volta per vedere bene la mano sul manico.";
+  $("vdHelp").textContent = "Usa i comandi sotto il video: velocità, A e B per ripetere un tratto e, a video fermo, le frecce ← → per andare di un fotogramma. Il video si guarda nel riproduttore di YouTube così com'è: le regole di YouTube non permettono di ingrandirlo, capovolgerlo o leggerne l'audio e le immagini, quindi niente riconoscimento degli accordi dal video.";
+}
 async function vdRestore() {
   vdReset(); vdUi(); if (!PL.libId) return;
   const key = PL.key; let yt = null, opt = null;
