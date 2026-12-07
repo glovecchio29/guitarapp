@@ -1396,6 +1396,12 @@ body.ch-train[data-tab="chords"] #now { display: none; }
 .cm-deg.ch { background: var(--root); border-color: var(--root); color: var(--root-ink); } .cm-deg.ch small { color: var(--root-ink); opacity: .85; }
 .cm-acts { display: flex; gap: 6px; }
 @media (max-width: 760px) { .cm-row { grid-template-columns: minmax(0, 1fr) auto; } .cm-degs { grid-column: 1 / -1; grid-row: 2; } }
+
+/* Impostazioni › Licenze e crediti */
+.lic summary { cursor: pointer; font-weight: 600; min-height: 36px; display: flex; align-items: center; }
+.lic[open] { display: grid; gap: 8px; }
+.lic-list { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 13.5px; line-height: 1.4; }
+.lic-list a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 </style>
 
 <!-- Schermata di avvio animata: la cassa compare, la buca rossa si accende, le corde scendono e vibrano.
@@ -1585,13 +1591,13 @@ body.ch-train[data-tab="chords"] #now { display: none; }
         <div class="st-grid" id="stGrid" role="group" aria-label="Pattern: tocca una casella per cambiarla"></div>
         <p class="hint">Tocca una casella per cambiarla: colpo, accentato, smorzato (×), vuoto.</p>
         <p class="hint help">Frecce piene: colpisci le corde. Frecce chiare: la mano si muove lo stesso ma non tocca le corde. Le caselle con la riga sotto e la freccia più grande sono accenti: colpisci più forte. Nelle pennate ricavate dal brano gli accenti vengono dalla forza dei colpi.</p>
-        <details class="explain st-book"><summary><h2>Consigli per la pennata</h2></summary>
+        <details class="explain"><summary><h2>Come allenare la pennata</h2></summary>
           <ul class="st-tips">
-            <li><b>Il polso è un pendolo.</b> Va giù e su di continuo, a tempo: giù sui battiti, su in levare. I colpi a vuoto non fermano la mano, servono solo a far suonare più a lungo l'accordo.</li>
-            <li><b>Prima la velocità della mano.</b> Capisci qual è il colpo più veloce del pattern: ottavi (1 + 2 + …) o sedicesimi (1 e + a 2 e + a …). La mano si muove sempre a quella velocità.</li>
-            <li><b>I cambi d'accordo si allenano a coppie.</b> Due accordi, un cambio ogni 4 battiti, senza fermarti per qualche minuto, sempre con la batteria o con il brano. Parti con 1 pennata per battuta e poi raddoppia: 2, 4, ottavi, sedicesimi. Ogni volta il tempo per cambiare si dimezza.</li>
-            <li><b>Pensa avanti.</b> Mentre suoni un accordo, la testa è già sul prossimo. Sull'ultimo colpo prima del cambio puoi lasciare l'accordo e preparare le dita.</li>
-            <li><b>Poi le sfumature:</b> accenti, note di basso staccate, colpi smorzati.</li>
+            <li><b>La mano destra non si ferma mai.</b> Oscilla giù e su con regolarità per tutto il brano; quando una casella è vuota passa sopra le corde senza toccarle. Così il tempo resta nella mano e non devi contarlo.</li>
+            <li><b>Trova la suddivisione più fitta.</b> Guarda il pattern: se il colpo più rapido è un ottavo, la mano fa giù-su per ogni battito; se è un sedicesimo, fa due giù-su per battito. Quella velocità resta uguale anche nei punti con pochi colpi.</li>
+            <li><b>Sciogli i cambi a parte.</b> Se un cambio d'accordo ti fa perdere il ritmo, allenalo da solo (Accordi › Allenati) e poi rimettilo nel pattern.</li>
+            <li><b>Libera la mano sinistra un attimo prima.</b> Nell'ultimo colpo prima del cambio puoi lasciare le corde vuote: la mano sinistra parte in anticipo e il nuovo accordo arriva puntuale.</li>
+            <li><b>I dettagli alla fine.</b> Accenti, bassi separati e colpi smorzati si aggiungono quando il movimento di base è già automatico.</li>
           </ul></details>
       </section>
 
@@ -2009,6 +2015,29 @@ body.ch-train[data-tab="chords"] #now { display: none; }
         <label class="sw"><input type="color" data-k="inlay"> Segnatasti</label>
       </div>
     </div>
+    <div class="set-group">
+      <h3>Informazioni</h3>
+      <details class="lic"><summary>Licenze e crediti</summary>
+        <p class="hint">Questa app usa software e risorse di altri autori, con le licenze indicate. Grazie a tutti.</p>
+        <ul class="lic-list">
+          <li><b>alphaTab</b> · CoderLine (tablature e spartiti) · <a href="https://github.com/CoderLine/alphaTab" target="_blank" rel="noopener">MPL-2.0</a></li>
+          <li><b>Bravura</b> · Steinberg (font dei simboli musicali) · <a href="https://github.com/steinbergmedia/bravura" target="_blank" rel="noopener">SIL OFL 1.1</a></li>
+          <li><b>Spleeter</b> · Deezer Research (modelli per separare le tracce) · <a href="https://github.com/deezer/spleeter" target="_blank" rel="noopener">MIT</a></li>
+          <li><b>Modelli Spleeter in ONNX</b> · sherpa-onnx, k2-fsa · <a href="https://github.com/k2-fsa/sherpa-onnx" target="_blank" rel="noopener">Apache-2.0</a></li>
+          <li><b>ONNX Runtime Web</b> · Microsoft · <a href="https://github.com/microsoft/onnxruntime" target="_blank" rel="noopener">MIT</a></li>
+          <li><b>Signalsmith Stretch</b> · Signalsmith Audio (velocità e tonalità) · <a href="https://github.com/Signalsmith-Audio/signalsmith-stretch" target="_blank" rel="noopener">MIT</a></li>
+          <li><b>Capacitor</b> · Ionic (guscio dell'app) · <a href="https://github.com/ionic-team/capacitor" target="_blank" rel="noopener">MIT</a></li>
+          <li><b>@capgo/native-purchases</b> · Capgo (acquisto in-app) · <a href="https://github.com/Cap-go/capacitor-native-purchases" target="_blank" rel="noopener">MPL-2.0</a></li>
+          <li><b>Instrument Sans</b> · Rodrigo Fuenzalida, Jordan Egstad · <a href="https://github.com/Instrument/instrument-sans" target="_blank" rel="noopener">SIL OFL 1.1</a></li>
+        </ul>
+        <ul class="lic-list" data-only="personale">
+          <li><b>pdf.js</b> · Mozilla (tab da PDF) · <a href="https://github.com/mozilla/pdf.js" target="_blank" rel="noopener">Apache-2.0</a></li>
+          <li><b>Salamander Grand Piano</b> · Alexander Holm (suoni del pianoforte) · <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a></li>
+          <li><b>Batteria e basso campionati</b> · <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a></li>
+        </ul>
+        <p class="hint">Il Regolo è ispirato al "Musical Sliderule" di Scotty (corso Absolutely Understand Guitar).</p>
+      </details>
+    </div>
   </div>
 </aside>
 
@@ -2183,7 +2212,7 @@ function rootFrom(idx) {
   return { li, acc: a, pc: mod12(LETTER_PC[li] + a) };
 }
 const degNum = d => parseDeg(d).n;
-// etichetta di una nota: nome, intervallo, solo alterazione (come nelle tavole a colori) o niente
+// etichetta di una nota: nome, intervallo, solo alterazione o niente
 const labelFor = n => st.labels === "notes" ? noteName(n) : st.labels === "intervals" ? degLabel(n.deg)
   : st.labels === "alt" ? degLabel(n.deg.replace(/\d+/, "")) : "";
 const semisOf = scale => scale.deg.map(d => parseDeg(d).semi);
@@ -2980,13 +3009,13 @@ function progLegend(cfg, colored) {
 // ---- box singolo in miniatura (solo i tasti del box)
 // Finestra di 6 tasti attorno a una posizione: 4 tasti centrali + i tasti di shift sopra e sotto.
 // Note: tutte quelle della scala sui tasti centrali; sui tasti di shift quelle che al centro non ci sono (shift d'indice o di mignolo),
-// più le note della posizione stessa. Così compare anche l'altro modo di prendere una nota, come nelle tavole.
-function bookBox(cfg) {
+// più le note della posizione stessa. Così compare anche l'altro modo di prendere una nota.
+function posBox(cfg) {
   const p = cfg.pos; if (!p) return null;
-  if (p._book) return p._book;
+  if (p._box) return p._box;
   if (p.exact) {                       // CAGED e "su una corda": le note sono già quelle giuste, niente finestra di 6 tasti
     const c = Math.max(1, p.k === "caged" ? p.lo + (p.notes.some(n => n.f === p.lo) && p.notes.filter(n => n.f === p.lo).length < 2 ? 1 : 0) : p.lo);
-    p._book = { c, first: Math.max(0, c - 1), last: Math.max(c + 4, p.hi), notes: p.notes, alt: new Set() }; return p._book;
+    p._box = { c, first: Math.max(0, c - 1), last: Math.max(c + 4, p.hi), notes: p.notes, alt: new Set() }; return p._box;
   }
   const tun = tuningObj().midi, nS = tun.length, pcs = new Set(cfg.notes.map(n => n.pc));
   const fr = p.notes.map(n => n.f).filter(f => f > 0);
@@ -3012,8 +3041,8 @@ function bookBox(cfg) {
   const alt = new Set(), byMidi = new Map();
   out.forEach((n, k) => { if (n.f >= c && n.f <= c + 3) return; (byMidi.get(n.midi) || byMidi.set(n.midi, []).get(n.midi)).push(n); });
   byMidi.forEach(list => { if (list.length < 2) return; list.sort((x, y) => x.s - y.s).slice(1).forEach(n => alt.add(key(n.s, n.f))); });
-  p._book = { c, first, last, notes: [...out.values()], alt };
-  return p._book;
+  p._box = { c, first, last, notes: [...out.values()], alt };
+  return p._box;
 }
 function miniSvg(cfg, vertical = false) {
   // Box singolo: 4 tasti centrali chiari (dove sta la mano), un tasto grigio sopra e uno sotto
@@ -3021,7 +3050,7 @@ function miniSvg(cfg, vertical = false) {
   const p = cfg.pos; if (!p) return "";
   const tun = tuningObj(), nS = tun.midi.length;
   const byPc = new Map(cfg.notes.map(n => [n.pc, n]));
-  const bb = bookBox(cfg), c = bb.c, first = bb.first, last = bb.last, rows = last - first + 1;
+  const bb = posBox(cfg), c = bb.c, first = bb.first, last = bb.last, rows = last - first + 1;
   const shiftRow = f => f < c || f > c + 3;
   const cs = 24, rh = 27, pad = 13, lab = 16;
   const W = vertical ? lab + pad * 2 + (nS - 1) * cs : lab + pad * 2 + rows * rh;
@@ -3072,7 +3101,7 @@ function miniSvg(cfg, vertical = false) {
   });
   return h + "</svg>";
 }
-// ---- "Box dei modi": 12 finestre di 6 tasti relative alla tonica, come le tavole a colori.
+// ---- "Box dei modi": 12 finestre di 6 tasti relative alla tonica.
 // Box n: la tonica sulla corda più grave cade nella riga n-1 della finestra (la finestra scende di un tasto a ogni box).
 function modeBoxSvg(cfg, n, vertical) {
   const tun = tuningObj().midi, nS = tun.length, r = cfg.root, rows = 6;
@@ -3161,12 +3190,12 @@ function renderModeBoxes(cfg) {
   $("mbFormsField").hidden = !(forms && !scale.allBoxes);
   $("mbHint").textContent = onlyForms
     ? "Le 8 forme dell'arpeggio prendono il nome dall'accordo aperto da cui derivano (E, A, D, G, C): la forma E ha la tonica sulla 6ª corda, la A sulla 5ª, la D sulla 4ª. Finestre di 6 tasti senza numeri: valgono per qualsiasi tonica."
-    : "12 finestre di 6 tasti, senza numeri di tasto: valgono in qualsiasi tonalità. Da un box al successivo la tonica (rossa) scende di un tasto nella finestra. I 4 tasti centrali sono chiari e le righe grigie in alto e in basso sono i tasti di shift: ci arrivi allungando l'indice (sopra) o il mignolo (sotto). Di solito conviene lo shift d'indice salendo e quello di mignolo scendendo.";
+    : "Dodici finestre di sei tasti senza numeri: valgono in ogni tonalità. Passando da un box al successivo la tonica (in rosso) si sposta di un tasto dentro la finestra. Le quattro righe chiare sono quelle che la mano copre senza muoversi; le righe grigie sopra e sotto si raggiungono allungando il primo o il quarto dito. Salendo verso il ponte di solito conviene allungare il primo dito, scendendo il quarto.";
   $("modeBoxes").classList.toggle("h", !vertical);
   $("modeBoxes").innerHTML = list.map(b =>
     `<div class="mb" data-n="${b.n}"><button class="mbt" data-n="${b.n}" aria-label="Suona ${b.title}">${b.title}<span>${b.sub ? b.sub + " " : ""}▶</span></button>${modeBoxSvg(cfg, b.n, vertical)}</div>`).join("");
   $("mbLegend").innerHTML = (st.colors !== "role" ? degLegend(cfg, "Tonica") : `<span><i class="r"></i>Tonica</span><span><i></i>Nota della scala</span>`) +
-    (cfg.extraPcs.size ? `<span><i class="x"></i>Blue note</span>` : "") + `<span><i style="background:var(--mb-shift);border-color:var(--mb-ink);border-radius:3px"></i>Righe grigie: tasti di shift (indice sopra, mignolo sotto)</span>`;
+    (cfg.extraPcs.size ? `<span><i class="x"></i>Blue note</span>` : "") + `<span><i style="background:var(--mb-shift);border-color:var(--mb-ink);border-radius:3px"></i>Righe grigie: si raggiungono allungando il primo o il quarto dito</span>`;
 }
 
 // ===================== Accordi =====================
@@ -4068,8 +4097,8 @@ function renderBoard(cfg, wrapId = "boardWrap", svgId = "board") {
   const handP = cfg.hand || cfg.handEdit || null;
   const zPath = handP ? (handP.length ? handP : null) : cfg.zones && cfg.zones.length > 1 && (st.zoneSlides || st.zoneDiag) ? zonesPath(cfg.zones) : null;
   const zPathKeys = !handP && zPath && st.zoneDiag ? new Set(zPath.map(n => n.s + ":" + n.f)) : null;
-  const inPos = cfg.hand ? new Set(cfg.hand.map(n => n.s + ":" + n.f)) : cfg.zones ? new Set(cfg.zones.flatMap(z => z.notes.map(n => n.s + ":" + n.f))) : cfg.pos ? new Set((cfg.shapeOnly ? cfg.pos.notes : bookBox(cfg).notes).map(n => n.s + ":" + n.f)) : null;
-  const altPos = cfg.pos && !cfg.shapeOnly ? bookBox(cfg).alt : null;
+  const inPos = cfg.hand ? new Set(cfg.hand.map(n => n.s + ":" + n.f)) : cfg.zones ? new Set(cfg.zones.flatMap(z => z.notes.map(n => n.s + ":" + n.f))) : cfg.pos ? new Set((cfg.shapeOnly ? cfg.pos.notes : posBox(cfg).notes).map(n => n.s + ":" + n.f)) : null;
+  const altPos = cfg.pos && !cfg.shapeOnly ? posBox(cfg).alt : null;
   const nS = tun.midi.length, labelW = 30, openW = vert ? 46 : 42, x0 = labelW + openW, right = 18;
   const step = vert ? 54 : 46, natural = x0 + maxF * step + right, wrapW = $(wrapId).clientWidth || 340;
   // orizzontale: se lo spazio basta con tasti un po' più stretti, il manico entra tutto senza scorrere (tablet, PC piccoli)
@@ -9662,7 +9691,7 @@ function zonesResolve(list, cfg) {
       ns = []; for (let s2 = z.s0; s2 <= z.s1; s2++) for (let f = z.f0; f <= z.f1; f++) { const m = tun[s2] + f; if (pcs.has(m % 12)) ns.push({ s: s2, f, midi: m }); }
     } else {
       const p = cfg.positions[z.box - 1]; if (!p) return;
-      ns = bookBox({ notes: cfg.notes, pos: p }).notes.filter(n => n.s >= z.s0 && n.s <= z.s1);
+      ns = posBox({ notes: cfg.notes, pos: p }).notes.filter(n => n.s >= z.s0 && n.s <= z.s1);
     }
     if (!ns.length) return;
     const fr = ns.map(n => n.f);
@@ -9833,7 +9862,7 @@ function sjUi() {
   const on = SJ.on && playing === "main";
   $("sjPlay").textContent = on ? "■ Ferma la base" : "▶ Base"; $("sjPlay").classList.toggle("on", on);
   const j = scaleJam(), nm = t => { const c = parseChord(t); return c.error ? t : noteName(c) + QUAL[c.q].show; };
-  $("sjChords").textContent = `Accordi: ${j.toks.map(nm).join(" · ")}${st.scale === "blues" || st.scale === "bluesmaj" ? " (blues in 12 battute)" : ""}. Strumenti e volumi come in Modi → Sulla progressione.`;
+  $("sjChords").textContent = `Accordi: ${j.toks.map(nm).join(" · ")}${st.scale === "blues" || st.scale === "bluesmaj" ? " (blues in 12 battute)" : ""}. Strumenti e volumi come in Improvvisa › Sulla progressione.`;
   if ($("sjStyle").options.length !== Object.keys(STYLES).length) $("sjStyle").innerHTML = Object.entries(STYLES).map(([k, x]) => `<option value="${k}">${x.name}</option>`).join("");
   $("sjStyle").value = st.style;
 }
@@ -9949,8 +9978,8 @@ $("zonePlay").addEventListener("click", () => {
   const zq = zoneSeq(c2); playSequence(zq.midis, "main", zq.keys);
 });
 
-// ===================== Riquadri richiudibili sul telefono (scheda Modi) =====================
-// Sul telefono la scheda Modi era lunga 4-5 schermate: Base ritmica ed esercizi "Suona e ascolta" si chiudono in una riga
+// ===================== Riquadri richiudibili sul telefono (scheda Improvvisa) =====================
+// Sul telefono la scheda Improvvisa era lunga 4-5 schermate: Base ritmica ed esercizi "Suona e ascolta" si chiudono in una riga
 // (titolo, riassunto, ▶ e freccia). La riga di intestazione resta: la base si avvia anche da chiusa. Su tablet e PC non cambia niente.
 const FOLD = [
   { id: "btPanel", key: "bt", sum: () => [$("style")?.selectedOptions[0]?.text, st.bpm + " BPM"].filter(Boolean).join(" · ") },
