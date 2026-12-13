@@ -1427,19 +1427,19 @@ body.ch-train[data-tab="chords"] #now { display: none; }
   .ca-f { grid-column: 1 / span 2; } .ca-n { grid-column: 1 / span 2; white-space: normal; }
 }
 .iv-list { display: grid; border-top: 1px solid var(--line); }
-.iv-row { display: grid; grid-template-columns: 54px minmax(0, 1fr) auto auto; gap: 6px 14px; align-items: center; padding: 8px 4px; border-bottom: 1px solid var(--line); }
+.iv-row { display: grid; grid-template-columns: 50px minmax(150px, 240px) minmax(0, 1fr) auto; gap: 6px 14px; align-items: center; padding: 8px 4px; border-bottom: 1px solid var(--line); }
 .iv-num { display: grid; justify-items: center; } .iv-num b { font: 700 26px/1 var(--font-display); font-variant-numeric: tabular-nums; } .iv-num small { color: var(--muted); font-size: 11px; white-space: nowrap; }
 .iv-txt { display: grid; gap: 2px; font-size: 13px; }
 .iv-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; } .iv-name h3 { margin: 0; font: 700 16px var(--font-display); }
 .iv-name .chips { display: inline-flex; gap: 3px; } .iv-name .chip { padding: 1px 6px; font-size: 11px; }
 .iv-notes { color: var(--muted); font-size: 12px; }
 .iv-alt { color: var(--muted); } .iv-ex { color: var(--fg); opacity: .85; }
-.iv-shapes { display: flex; gap: 6px; }
-.iv-shapes figure { margin: 0; display: grid; justify-items: center; gap: 2px; }
-.iv-shapes figcaption { font-size: 10.5px; color: var(--muted); white-space: nowrap; }
-.iv-svg { width: auto; height: 74px; }
+.iv-shapes { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.iv-shapes figure { margin: 0; display: grid; justify-items: center; gap: 3px; padding: 6px 8px; background: var(--surface-2); border-radius: var(--r); }
+.iv-shapes figcaption { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.iv-svg { width: auto; height: auto; }
 .iv-play { display: flex; gap: 4px; }
-@media (max-width: 760px) { .iv-row { grid-template-columns: 46px minmax(0, 1fr) auto; } .iv-shapes { grid-column: 2 / -1; flex-wrap: wrap; } .iv-play { grid-column: 3; grid-row: 1; } }
+@media (max-width: 900px) { .iv-row { grid-template-columns: 46px minmax(0, 1fr) auto; } .iv-shapes { grid-column: 1 / -1; } .iv-play { grid-column: 3; grid-row: 1; } }
 
 /* Tutti gli accordi: tavola forme × tipi */
 .ca-ctl { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
@@ -4107,6 +4107,7 @@ function caRender() {
   el.innerHTML = `<div class="board-head"><h2>Tutti gli accordi, forma per forma</h2></div>
     <p class="hint">Ogni accordo si può suonare con cinque forme, che prendono il nome dagli accordi aperti di Mi, La, Re, Sol e Do. Impara la forma una volta e la sposti dove vuoi: la tonica (rossa) ti dice su quale tasto metterla. Tocca un diagramma per sentirlo, il nome della colonna per aprire quel tipo nella libreria.</p>
     <div class="ca-ctl"><div class="seg" role="tablist"><button data-camode="open" aria-pressed="${!key}">Forme aperte</button><button data-camode="key" aria-pressed="${key}">In una tonalità</button></div>
+      <div class="seg" aria-label="Orientamento dei diagrammi"><button data-caorient="v" aria-pressed="${st.chOrient !== "h"}">Verticali</button><button data-caorient="h" aria-pressed="${st.chOrient === "h"}">Orizzontali</button></div>
       <label class="check"><input type="checkbox" id="caMore"${st.caMore ? " checked" : ""}> Più tipi (sus, 6, 9, °7, m7♭5, +)</label></div>
     ${key ? rootKeysHtml() : ""}
     <div class="ca-wrap"><table class="ca-grid${st.chOrient === "h" ? " h" : ""}"><thead>${head}</thead><tbody>${body}</tbody></table></div>
@@ -4142,7 +4143,7 @@ function ivShapes(semi) {
 }
 function ivSvg(sh, deg) {
   const nS = sh.span + 1, lo = Math.min(0, sh.off), hi = sh.span ? Math.max(0, sh.off) : sh.off, rows = Math.max(4, hi - lo + 2);
-  const cs = 26, rh = 24, padL = 14, padT = 12, W = padL * 2 + Math.max(1, nS - 1) * cs, H = padT * 2 + rows * rh;
+  const cs = 26, rh = 24, padL = 14, padT = 12, W = nS === 1 ? 48 : padL * 2 + (nS - 1) * cs, H = padT * 2 + rows * rh;
   const xs = s => nS === 1 ? W / 2 : padL + s * cs, y = f => padT + (f - lo + 0.5) * rh;
   const x0 = nS === 1 ? W / 2 - 10 : padL, x1 = nS === 1 ? W / 2 + 10 : padL + (nS - 1) * cs;
   let h = `<svg class="chsvg iv-svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${sh.nm}">`;
@@ -4180,6 +4181,8 @@ $("chMore").addEventListener("click", e => {
   if (pl) { playVoicing(chMidis(rootFrom(st.root), ctById(pl.dataset.caplay))); return; }
   const op = e.target.closest("[data-caopen]");
   if (op) { st.chType = op.dataset.caopen; st.chBass = -1; st.chSub = null; st.chView = st.chLib || "caged"; save(); renderAll(); window.scrollTo(0, 0); return; }
+  const or = e.target.closest("[data-caorient]");
+  if (or) { st.chOrient = or.dataset.caorient; save(); caRender(); return; }
   const md = e.target.closest("[data-camode]");
   if (md) { st.caMode = md.dataset.camode; save(); caRender(); return; }
   const dg = e.target.closest("[data-camidis]");
