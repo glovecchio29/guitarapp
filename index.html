@@ -1426,23 +1426,39 @@ body.ch-train[data-tab="chords"] #now { display: none; }
   .ca-sym { grid-column: 1; } .ca-name { grid-column: 2; color: var(--muted); font-size: 13px; } .ca-go { grid-column: 3; grid-row: 1 / span 2; }
   .ca-f { grid-column: 1 / span 2; } .ca-n { grid-column: 1 / span 2; white-space: normal; }
 }
-.iv-jump { display: flex; flex-wrap: wrap; gap: 6px; }
-.iv-jump a { display: inline-flex; gap: 6px; align-items: baseline; padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--fg); text-decoration: none; font-size: 13px; }
-.iv-jump a b { font-family: var(--font-mono); color: var(--muted); }
-.iv-list { display: grid; gap: 12px; }
-.iv-card { display: grid; gap: 10px; padding: 14px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-l); scroll-margin-top: 80px; }
-.iv-card header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; }
-.iv-num { display: grid; justify-items: center; min-width: 56px; } .iv-num b { font: 700 34px/1 var(--font-display); font-variant-numeric: tabular-nums; } .iv-num small { color: var(--muted); font-size: 11px; }
-.iv-title { display: grid; gap: 3px; } .iv-title h3 { margin: 0; font: 700 19px var(--font-display); }
-.iv-alt { color: var(--muted); font-size: 13px; }
-.iv-meta { font-size: 13px; display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; } .iv-meta .chips { display: inline-flex; gap: 4px; } .iv-meta .chip { padding: 1px 7px; font-size: 12px; }
-.iv-play { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
-.iv-ex { margin: 0; font-size: 14px; } .iv-ex .label { margin-right: 6px; }
-.iv-shapes { display: flex; flex-wrap: wrap; gap: 10px; }
-.iv-shapes figure { margin: 0; display: grid; justify-items: center; gap: 4px; padding: 8px 10px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); max-width: 130px; }
-.iv-shapes figcaption { font-size: 12px; color: var(--muted); text-align: center; line-height: 1.25; }
-.iv-svg { width: auto; height: 120px; }
-@media (max-width: 600px) { .iv-card header { grid-template-columns: auto minmax(0, 1fr); } .iv-play { grid-column: 1 / -1; justify-content: flex-start; } }
+.iv-list { display: grid; border-top: 1px solid var(--line); }
+.iv-row { display: grid; grid-template-columns: 54px minmax(0, 1fr) auto auto; gap: 6px 14px; align-items: center; padding: 8px 4px; border-bottom: 1px solid var(--line); }
+.iv-num { display: grid; justify-items: center; } .iv-num b { font: 700 26px/1 var(--font-display); font-variant-numeric: tabular-nums; } .iv-num small { color: var(--muted); font-size: 11px; white-space: nowrap; }
+.iv-txt { display: grid; gap: 2px; font-size: 13px; }
+.iv-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; } .iv-name h3 { margin: 0; font: 700 16px var(--font-display); }
+.iv-name .chips { display: inline-flex; gap: 3px; } .iv-name .chip { padding: 1px 6px; font-size: 11px; }
+.iv-notes { color: var(--muted); font-size: 12px; }
+.iv-alt { color: var(--muted); } .iv-ex { color: var(--fg); opacity: .85; }
+.iv-shapes { display: flex; gap: 6px; }
+.iv-shapes figure { margin: 0; display: grid; justify-items: center; gap: 2px; }
+.iv-shapes figcaption { font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+.iv-svg { width: auto; height: 74px; }
+.iv-play { display: flex; gap: 4px; }
+@media (max-width: 760px) { .iv-row { grid-template-columns: 46px minmax(0, 1fr) auto; } .iv-shapes { grid-column: 2 / -1; flex-wrap: wrap; } .iv-play { grid-column: 3; grid-row: 1; } }
+
+/* Tutti gli accordi: tavola forme × tipi */
+.ca-ctl { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+.ca-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r-l); }
+.ca-grid { border-collapse: collapse; min-width: 100%; }
+.ca-grid th, .ca-grid td { padding: 6px; border-bottom: 1px solid var(--line); text-align: center; vertical-align: top; }
+.ca-grid thead th { position: sticky; top: 0; background: var(--surface); z-index: 1; }
+.ca-th { display: grid; gap: 1px; min-width: 84px; padding: 4px 6px; border: 0; background: none; color: var(--fg); font: 700 15px var(--font-display); cursor: pointer; border-radius: var(--r); }
+.ca-th small { font: 500 10.5px var(--font-body); color: var(--muted); } .ca-th:hover { background: var(--surface-2); }
+.ca-fh { position: sticky; left: 0; background: var(--surface); z-index: 2; text-align: left !important; vertical-align: middle !important; min-width: 92px; }
+.ca-fh b { display: block; font: 700 16px var(--font-display); } .ca-fh small { color: var(--muted); font-size: 11px; font-weight: 400; }
+.ca-dia { display: grid; justify-items: center; gap: 2px; padding: 4px; border: 1px solid transparent; border-radius: var(--r); background: none; color: var(--fg); cursor: pointer; }
+.ca-dia:hover { border-color: var(--line); background: var(--surface-2); }
+.ca-dia b { font: 700 13px var(--font-display); }
+.ca-dia svg.chsvg { width: 104px; height: auto; } .ca-grid.h .ca-dia svg.chsvg { width: 120px; }
+.ca-none span { display: block; padding-top: 40px; color: var(--muted); }
+.ca-formule { border: 1px solid var(--line); border-radius: var(--r-l); padding: 8px 12px; }
+.ca-formule summary { cursor: pointer; font-weight: 600; min-height: 32px; display: flex; align-items: center; }
+.ca-formule[open] { display: grid; gap: 8px; }
 </style>
 
 <!-- Schermata di avvio animata: la cassa compare, la buca rossa si accende, le corde scendono e vibrano.
@@ -4053,7 +4069,7 @@ document.addEventListener("change", e => {
 // chi lascia la sezione ferma l'esercizio
 addEventListener("hashchange", () => { if (st.tab !== "chords" || st.chSub !== "train") ctStop(); });
 // ===================== Accordi: tutti gli accordi e intervalli =====================
-// "Tutti gli accordi": ogni tipo con sigla, nome, formula e note nella tonica scelta; si ascolta e si apre nella libreria.
+// "Tutti gli accordi": tavola delle forme (5 forme × tipi di accordo) e, sotto, le formule di tutti i tipi.
 // "Intervalli": dall'unisono all'ottava, con semitoni, toni, altri nomi, esempi da ascoltare e le forme sul manico
 // (accordatura standard: fra corde vicine c'è una 4ª giusta, fra Sol e Si una 3ª maggiore).
 const chMidis = (r, type) => type.deg.map(d => 48 + mod12(r.pc - 48) + parseDeg(d).semi + (degNum(d) > 7 ? 12 : 0));
@@ -4061,27 +4077,40 @@ const rootKeysHtml = () => `<div class="rootkeys" role="group" aria-label="Tonic
   `<button class="rootkey${a ? " acc" : ""}" data-caroot="${i}" aria-pressed="${i === st.root}">${noteName({ li: LETTERS.indexOf(l), acc: a })}</button>`).join("")}</div>`;
 const degChips = degs => degs.map(d => `<span class="chip static ${degClass(d)}${d === "1" ? " root" : ""}">${degLabel(d)}</span>`).join("");
 
-// ---- Tutti gli accordi
+// ---- Tutti gli accordi: tavola delle forme (righe = le 5 forme CAGED, colonne = i tipi di accordo)
+// "Forme aperte": ogni riga nella sua tonalità a vuoto (Mi, La, Re, Sol, Do), così si vede la forma pura;
+// "In una tonalità": tutte le forme spostate sulla tonica scelta, con i tasti veri.
+const CA_FORMS = [["E", "la 6ª corda"], ["A", "la 5ª corda"], ["D", "la 4ª corda"], ["G", "la 6ª corda (e la 1ª)"], ["C", "la 5ª corda"]];
+const CA_BASE = ["maj", "min", "7", "m7", "maj7", "5"];
+const CA_MORE = ["sus2", "sus4", "6", "m6", "9", "add9", "7sus4", "dim7", "m7b5", "aug"];
+const caOpenRoot = nm => { const li = LETTERS.indexOf(nm); return { li, acc: 0, pc: LETTER_PC[li] }; };
+function caCell(form, type) {
+  const r = st.caMode === "key" ? rootFrom(st.root) : caOpenRoot(form);
+  const v = cagedVoicings(r, type).find(x => x.nm === form)?.v;
+  if (!v) return `<td class="ca-cell ca-none"><span>–</span></td>`;
+  const midis = v.map((f, s) => f >= 0 ? tuningObj().midi[s] + f : null).filter(m => m != null);
+  return `<td class="ca-cell"><button type="button" class="ca-dia" data-camidis="${midis.join(",")}" aria-label="Suona ${chordName(r, type)}, forma ${form}"><b>${chordName(r, type)}</b>${chordSvg(v, r, type)}</button></td>`;
+}
+function caFormulas() {
+  const r = rootFrom(st.root);
+  const rows = CH_FAMS.filter(([f]) => f !== "all").flatMap(([f]) => CHORD_TYPES.filter(t => t.fam === f).sort((a, b) => a.deg.length - b.deg.length)).map(t =>
+    `<tr><td class="ca-sym"><button class="ca-play" type="button" data-caplay="${t.id}" aria-label="Ascolta ${chordName(r, t)}">▶</button><b>${chordName(r, t)}</b></td><td class="ca-name">${t.name}</td>
+      <td class="ca-f"><span class="chips">${degChips(t.deg)}</span></td><td class="ca-n">${t.deg.map(d => noteName(spell(r.li, r.pc, d))).join(" ")}</td>
+      <td class="ca-go"><button class="btn" type="button" data-caopen="${t.id}">Diteggiature</button></td></tr>`).join("");
+  return `<details class="ca-formule"${st.caFormOpen ? " open" : ""}><summary>Formule di tutti gli accordi (${CHORD_TYPES.length}) in ${noteName(r)}</summary>
+    <table class="ca-tab"><thead><tr><th>Sigla</th><th>Nome</th><th>Formula</th><th>Note</th><th></th></tr></thead><tbody>${rows}</tbody></table></details>`;
+}
 function caRender() {
-  const el = $("chMore"), r = rootFrom(st.root), fam = st.caFam || "all";
-  const fams = CH_FAMS.filter(([f]) => f === "all" || CHORD_TYPES.some(t => t.fam === f));
-  const groups = fams.filter(([f]) => f !== "all" && (fam === "all" || fam === f)).map(([f, name]) => {
-    const list = CHORD_TYPES.filter(t => t.fam === f).sort((a, b) => a.deg.length - b.deg.length);   // dai più semplici
-    const rows = list.map(t => {
-      const notes = t.deg.map(d => spell(r.li, r.pc, d));
-      return `<tr><td class="ca-sym"><button class="ca-play" type="button" data-caplay="${t.id}" aria-label="Ascolta ${chordName(r, t)}">▶</button><b>${chordName(r, t)}</b></td>
-        <td class="ca-name">${t.name}</td><td class="ca-f"><span class="chips">${degChips(t.deg)}</span></td>
-        <td class="ca-n">${notes.map(noteName).join(" ")}</td>
-        <td class="ca-go"><button class="btn" type="button" data-caopen="${t.id}">Diteggiature</button></td></tr>`;
-    }).join("");
-    return `<section class="ca-fam"><h3>${name} <small>${list.length}</small></h3><p class="hint">${FAM_TEXT[f] || ""}</p>
-      <table class="ca-tab"><thead><tr><th>Sigla</th><th>Nome</th><th>Formula</th><th>Note</th><th></th></tr></thead><tbody>${rows}</tbody></table></section>`;
-  }).join("");
-  el.innerHTML = `<div class="board-head"><h2>Tutti gli accordi in ${noteName(r)}</h2></div>
-    <p class="hint">Ogni accordo è una fondamentale (1) più alcuni gradi della scala maggiore, alterati con ♭ e ♯. Conoscendo la formula si trovano le note in qualsiasi tonalità: scegli la tonica e la tabella si aggiorna. ▶ per ascoltarlo, "Diteggiature" per vederlo sul manico.</p>
-    ${rootKeysHtml()}
-    <div class="seg seg-wrap ca-fams" role="tablist">${fams.map(([f, n]) => `<button data-cafam="${f}" aria-pressed="${f === fam}">${n}</button>`).join("")}</div>
-    ${groups}`;
+  const el = $("chMore"), key = st.caMode === "key", types = (st.caMore ? CA_BASE.concat(CA_MORE) : CA_BASE).map(ctById);
+  const head = `<tr><th class="ca-fh"></th>${types.map(t => `<th><button type="button" class="ca-th" data-caopen="${t.id}" title="Apri nella libreria">${t.s || t.name}<small>${t.s ? t.name : ""}</small></button></th>`).join("")}</tr>`;
+  const body = CA_FORMS.map(([f, str]) => `<tr><th class="ca-fh" scope="row"><b>Forma ${f}</b><small>tonica sul${str}</small></th>${types.map(t => caCell(f, t)).join("")}</tr>`).join("");
+  el.innerHTML = `<div class="board-head"><h2>Tutti gli accordi, forma per forma</h2></div>
+    <p class="hint">Ogni accordo si può suonare con cinque forme, che prendono il nome dagli accordi aperti di Mi, La, Re, Sol e Do. Impara la forma una volta e la sposti dove vuoi: la tonica (rossa) ti dice su quale tasto metterla. Tocca un diagramma per sentirlo, il nome della colonna per aprire quel tipo nella libreria.</p>
+    <div class="ca-ctl"><div class="seg" role="tablist"><button data-camode="open" aria-pressed="${!key}">Forme aperte</button><button data-camode="key" aria-pressed="${key}">In una tonalità</button></div>
+      <label class="check"><input type="checkbox" id="caMore"${st.caMore ? " checked" : ""}> Più tipi (sus, 6, 9, °7, m7♭5, +)</label></div>
+    ${key ? rootKeysHtml() : ""}
+    <div class="ca-wrap"><table class="ca-grid${st.chOrient === "h" ? " h" : ""}"><thead>${head}</thead><tbody>${body}</tbody></table></div>
+    ${caFormulas()}`;
 }
 
 // ---- Intervalli
@@ -4105,10 +4134,10 @@ const ivTones = s => { const t = Math.floor(s / 2); return s % 2 ? (t ? `${t} ½
 // Forme sul manico: corde coinvolte e spostamento in tasti della seconda nota rispetto alla prima
 function ivShapes(semi) {
   const out = [];
-  if (semi > 0 && semi <= 5) out.push({ nm: "Sulla stessa corda", span: 0, off: semi });
-  const add = (nm, span, off) => { if (off >= -3 && off <= 4) out.push({ nm, span, off }); };
-  if (semi >= 1) { add("Corda vicina", 1, semi - 5); add("Corda vicina, dalla Sol alla Si", 1, semi - 4); }
-  if (semi >= 6) { add("Saltando una corda", 2, semi - 10); add("Saltando una corda, attraverso la Si", 2, semi - 9); }
+  if (semi > 0 && semi <= 5) out.push({ nm: "Sulla stessa corda", cap: "stessa corda", span: 0, off: semi });
+  const add = (nm, cap, span, off) => { if (off >= -3 && off <= 4) out.push({ nm, cap, span, off }); };
+  if (semi >= 1) { add("Corda vicina", "corda vicina", 1, semi - 5); add("Corda vicina, dalla Sol alla Si", "Sol → Si", 1, semi - 4); }
+  if (semi >= 6) { add("Saltando una corda", "salto", 2, semi - 10); add("Saltando una corda, attraverso la Si", "salto con la Si", 2, semi - 9); }
   return out;
 }
 function ivSvg(sh, deg) {
@@ -4126,36 +4155,35 @@ function ivSvg(sh, deg) {
 }
 function ivRender() {
   const el = $("chMore"), r = rootFrom(st.root);
-  const cards = IV.map(([semi, name, alt, deg, ex], i) => {
+  const rows = IV.map(([semi, name, alt, deg, ex], i) => {
     const second = spell(r.li, r.pc, semi === 12 ? "1" : deg), shapes = ivShapes(semi);
-    return `<article class="iv-card" id="iv${semi}">
-      <header><div class="iv-num"><b>${semi}</b><small>semitoni</small></div>
-        <div class="iv-title"><h3>${name}</h3>${alt ? `<span class="iv-alt">anche: ${alt}</span>` : ""}
-          <span class="iv-meta">${ivTones(semi)} ${semi <= 2 ? "tono" : "toni"} · <span class="chips">${degChips(semi === 12 ? ["1", "8"] : semi ? ["1", deg] : ["1"])}</span> · ${noteName(r)} → ${noteName(second)}</span></div>
-        <div class="iv-play"><button class="btn" type="button" data-ivplay="${i}" data-how="mel">▶ Una dopo l'altra</button>${semi ? `<button class="btn" type="button" data-ivplay="${i}" data-how="arm">▶ Insieme</button>` : ""}</div></header>
-      <p class="iv-ex"><span class="label">Lo senti in</span> ${ex}</p>
-      ${shapes.length ? `<div class="iv-shapes">${shapes.map(sh => `<figure>${ivSvg(sh, deg)}<figcaption>${sh.nm}</figcaption></figure>`).join("")}</div>` : ""}
-    </article>`;
+    return `<div class="iv-row">
+      <div class="iv-num"><b>${semi}</b><small>${ivTones(semi)} ${semi <= 2 ? "tono" : "toni"}</small></div>
+      <div class="iv-txt"><div class="iv-name"><h3>${name}</h3><span class="chips">${degChips(semi === 12 ? ["1", "8"] : semi ? ["1", deg] : ["1"])}</span><span class="iv-notes">${noteName(r)} → ${noteName(second)}</span></div>
+        ${alt ? `<div class="iv-alt">anche ${alt}</div>` : ""}<div class="iv-ex">${ex}</div></div>
+      <div class="iv-shapes">${shapes.map(sh => `<figure title="${sh.nm}">${ivSvg(sh, deg)}<figcaption>${sh.cap}</figcaption></figure>`).join("")}</div>
+      <div class="iv-play"><button class="btn icon" type="button" data-ivplay="${i}" data-how="mel" aria-label="Una dopo l'altra" title="Una dopo l'altra">▶</button>${semi ? `<button class="btn icon" type="button" data-ivplay="${i}" data-how="arm" aria-label="Insieme" title="Insieme">♪</button>` : ""}</div>
+    </div>`;
   }).join("");
   el.innerHTML = `<div class="board-head"><h2>Intervalli</h2></div>
-    <p class="hint">Un intervallo è la distanza fra due note, contata in semitoni (un tasto = un semitono, due tasti = un tono). Il nome viene dal grado della scala maggiore che raggiunge: dalla tonica alla 3ª maggiore ci sono 4 semitoni, alla 5ª giusta 7. Ogni intervallo ha un suono suo: ascoltalo e collegalo a un brano che conosci.</p>
-    <p class="hint">Sul manico ogni intervallo ha una forma fissa che puoi spostare ovunque: la nota rossa è la partenza. Fra due corde vicine c'è una 4ª giusta, tranne fra Sol e Si (3ª maggiore): quando attraversi la corda Si la seconda nota sale di un tasto.</p>
+    <p class="hint">La distanza fra due note, in semitoni (un tasto = un semitono). Le forme valgono ovunque sul manico: la nota rossa è la partenza; quando attraversi la corda Si la seconda nota sale di un tasto. ▶ una dopo l'altra, ♪ insieme.</p>
     ${rootKeysHtml()}
-    <nav class="iv-jump" aria-label="Vai all'intervallo">${IV.map(([semi, name]) => `<a href="#iv${semi}" data-ivjump="${semi}"><b>${semi}</b>${name.replace("Seconda", "2ª").replace("Terza", "3ª").replace("Quarta", "4ª").replace("Quinta", "5ª").replace("Sesta", "6ª").replace("Settima", "7ª").replace(" minore", " min").replace(" maggiore", " magg").replace(" giusta", "")}</a>`).join("")}</nav>
-    <div class="iv-list">${cards}</div>`;
+    <div class="iv-list">${rows}</div>`;
 }
 
+$("chMore").addEventListener("change", e => { if (e.target.id === "caMore") { st.caMore = e.target.checked; save(); caRender(); } });
+$("chMore").addEventListener("toggle", e => { if (e.target.classList?.contains("ca-formule")) st.caFormOpen = e.target.open; }, true);
 $("chMore").addEventListener("click", e => {
   const rk = e.target.closest("[data-caroot]");
   if (rk) { st.root = +rk.dataset.caroot; save(); renderAll(); return; }
-  const fb = e.target.closest("[data-cafam]");
-  if (fb) { st.caFam = fb.dataset.cafam; save(); caRender(); return; }
   const pl = e.target.closest("[data-caplay]");
   if (pl) { playVoicing(chMidis(rootFrom(st.root), ctById(pl.dataset.caplay))); return; }
   const op = e.target.closest("[data-caopen]");
   if (op) { st.chType = op.dataset.caopen; st.chBass = -1; st.chSub = null; st.chView = st.chLib || "caged"; save(); renderAll(); window.scrollTo(0, 0); return; }
-  const jp = e.target.closest("[data-ivjump]");
-  if (jp) { e.preventDefault(); $("iv" + jp.dataset.ivjump)?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+  const md = e.target.closest("[data-camode]");
+  if (md) { st.caMode = md.dataset.camode; save(); caRender(); return; }
+  const dg = e.target.closest("[data-camidis]");
+  if (dg) { playVoicing(dg.dataset.camidis.split(",").map(Number)); return; }
   const iv = e.target.closest("[data-ivplay]");
   if (iv) {
     const semi = IV[+iv.dataset.ivplay][0], base = 52 + mod12(rootFrom(st.root).pc - 52);
