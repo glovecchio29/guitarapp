@@ -1402,6 +1402,47 @@ body.ch-train[data-tab="chords"] #now { display: none; }
 .lic[open] { display: grid; gap: 8px; }
 .lic-list { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 13.5px; line-height: 1.4; }
 .lic-list a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+
+/* Accordi › Tutti gli accordi e Intervalli */
+.ch-more { display: grid; gap: 14px; }
+.ch-more .rootkeys { grid-template-columns: repeat(12, minmax(0, 1fr)); max-width: 680px; }
+@media (max-width: 600px) { .ch-more .rootkeys { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.ca-fams { align-self: flex-start; max-width: 100%; }
+.ca-fam { display: grid; gap: 6px; }
+.ca-fam h3 { margin: 10px 0 0; font: 700 18px var(--font-display); } .ca-fam h3 small { color: var(--muted); font-weight: 500; font-size: 13px; }
+.ca-tab { width: 100%; border-collapse: collapse; font-size: 14px; }
+.ca-tab th { text-align: left; font-weight: 600; color: var(--muted); font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.ca-tab td { padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.ca-tab tr:hover td { background: var(--surface-2); }
+.ca-sym { white-space: nowrap; } .ca-sym b { font: 700 16px var(--font-display); margin-left: 6px; }
+.ca-play { min-width: 32px; min-height: 32px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer; }
+.ca-f .chips { display: flex; flex-wrap: wrap; gap: 4px; } .ca-f .chip { padding: 2px 7px; font-size: 12px; }
+.ca-n { font-family: var(--font-mono); font-size: 13px; color: var(--muted); white-space: nowrap; }
+.ca-go { text-align: right; } .ca-go .btn { min-height: 34px; font-size: 13px; }
+@media (max-width: 700px) {
+  .ca-tab thead { display: none; }
+  .ca-tab tr { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 8px; padding: 8px 0; border-bottom: 1px solid var(--line); align-items: center; }
+  .ca-tab td { border: 0; padding: 0; }
+  .ca-sym { grid-column: 1; } .ca-name { grid-column: 2; color: var(--muted); font-size: 13px; } .ca-go { grid-column: 3; grid-row: 1 / span 2; }
+  .ca-f { grid-column: 1 / span 2; } .ca-n { grid-column: 1 / span 2; white-space: normal; }
+}
+.iv-jump { display: flex; flex-wrap: wrap; gap: 6px; }
+.iv-jump a { display: inline-flex; gap: 6px; align-items: baseline; padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--fg); text-decoration: none; font-size: 13px; }
+.iv-jump a b { font-family: var(--font-mono); color: var(--muted); }
+.iv-list { display: grid; gap: 12px; }
+.iv-card { display: grid; gap: 10px; padding: 14px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-l); scroll-margin-top: 80px; }
+.iv-card header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+.iv-num { display: grid; justify-items: center; min-width: 56px; } .iv-num b { font: 700 34px/1 var(--font-display); font-variant-numeric: tabular-nums; } .iv-num small { color: var(--muted); font-size: 11px; }
+.iv-title { display: grid; gap: 3px; } .iv-title h3 { margin: 0; font: 700 19px var(--font-display); }
+.iv-alt { color: var(--muted); font-size: 13px; }
+.iv-meta { font-size: 13px; display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; } .iv-meta .chips { display: inline-flex; gap: 4px; } .iv-meta .chip { padding: 1px 7px; font-size: 12px; }
+.iv-play { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.iv-ex { margin: 0; font-size: 14px; } .iv-ex .label { margin-right: 6px; }
+.iv-shapes { display: flex; flex-wrap: wrap; gap: 10px; }
+.iv-shapes figure { margin: 0; display: grid; justify-items: center; gap: 4px; padding: 8px 10px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); max-width: 130px; }
+.iv-shapes figcaption { font-size: 12px; color: var(--muted); text-align: center; line-height: 1.25; }
+.iv-svg { width: auto; height: 120px; }
+@media (max-width: 600px) { .iv-card header { grid-template-columns: auto minmax(0, 1fr); } .iv-play { grid-column: 1 / -1; justify-content: flex-start; } }
 </style>
 
 <!-- Schermata di avvio animata: la cassa compare, la buca rossa si accende, le corde scendono e vibrano.
@@ -1772,6 +1813,7 @@ body.ch-train[data-tab="chords"] #now { display: none; }
 
     <!-- ===== ACCORDI ===== -->
     <section class="panel only-chords ch-train" id="chTrain" aria-label="Allenati con gli accordi" hidden></section>
+    <section class="panel only-chords ch-more" id="chMore" aria-label="Tutti gli accordi e intervalli" hidden></section>
     <div class="chlayout only-chords" id="chLayout">
       <div class="chmain">
         <section class="panel chhead" aria-label="Accordo scelto">
@@ -3207,6 +3249,7 @@ const CHORD_TYPES = [
   { id:"add9", s:"add9", name:"Maggiore add 9", fam:"maj", deg:["1","3","5","9"], opt:["5"] },
   { id:"6", s:"6", name:"Sesta", fam:"maj", deg:["1","3","5","6"], opt:["5"] },
   { id:"69", s:"6/9", name:"Sesta e nona", fam:"maj", deg:["1","3","5","6","9"], opt:["5"] },
+  { id:"b5", s:"(♭5)", name:"Maggiore ♭5", fam:"maj", deg:["1","3","b5"] },
   { id:"maj7", s:"maj7", name:"Settima maggiore", fam:"maj", deg:["1","3","5","7"], opt:["5"] },
   { id:"maj9", s:"maj9", name:"Nona maggiore", fam:"maj", deg:["1","3","5","7","9"], opt:["5"] },
   { id:"maj7s11", s:"maj7(♯11)", name:"Settima maggiore ♯11 (lidio)", fam:"maj", deg:["1","3","5","7","#11"], opt:["5"] },
@@ -3235,6 +3278,10 @@ const CHORD_TYPES = [
   { id:"7b5", s:"7(♭5)", name:"Settima ♭5", fam:"dom", deg:["1","3","b5","b7"] },
   { id:"7s5", s:"7(♯5)", name:"Settima ♯5", fam:"dom", deg:["1","3","#5","b7"] },
   { id:"7s5s9", s:"7(♯5,♯9)", name:"Settima ♯5 ♯9 (alterato)", fam:"dom", deg:["1","3","#5","b7","#9"] },
+  { id:"7s5b9", s:"7(♯5,♭9)", name:"Settima ♯5 ♭9", fam:"dom", deg:["1","3","#5","b7","b9"] },
+  { id:"7b5b9", s:"7(♭5,♭9)", name:"Settima ♭5 ♭9", fam:"dom", deg:["1","3","b5","b7","b9"] },
+  { id:"9s5", s:"9(♯5)", name:"Nona ♯5", fam:"dom", deg:["1","3","#5","b7","9"] },
+  { id:"9b5", s:"9(♭5)", name:"Nona ♭5", fam:"dom", deg:["1","3","b5","b7","9"] },
   { id:"sus4", s:"sus4", name:"Sospeso 4ª", fam:"sus", deg:["1","4","5"] },
   { id:"sus2", s:"sus2", name:"Sospeso 2ª", fam:"sus", deg:["1","2","5"] },
   { id:"7sus4", s:"7sus4", name:"Settima sospesa", fam:"sus", deg:["1","4","5","b7"], opt:["5"] },
@@ -3611,8 +3658,11 @@ function catHtml(cls, ico, title, desc, cards, id) {
 }
 function renderChordsTab() {
   // "Allenati" (parte 07b): al posto della libreria
-  const train = st.chSub === "train"; $("chLayout").hidden = train; $("chTrain").hidden = !train; document.body.classList.toggle("ch-train", train);
+  // "Tutti gli accordi" e "Intervalli" (parte 07c): anche loro al posto della libreria
+  const train = st.chSub === "train", more = st.chSub === "all" || st.chSub === "int";
+  $("chLayout").hidden = train || more; $("chTrain").hidden = !train; $("chMore").hidden = !more; document.body.classList.toggle("ch-train", train || more);
   if (train) { current.tabTitle = "Allenati"; ctRender(); return; }
+  if (more) { current.tabTitle = st.chSub === "all" ? "Tutti gli accordi" : "Intervalli"; if (st.chSub === "all") caRender(); else ivRender(); return; }
   const r = rootFrom(st.root), type = ctById(st.chType), tun = tuningObj().midi, nS = tun.length;
   if (st.chView === "caged") st.chView = "all";
   const lib = st.chView !== "id";
@@ -4002,6 +4052,117 @@ document.addEventListener("change", e => {
 });
 // chi lascia la sezione ferma l'esercizio
 addEventListener("hashchange", () => { if (st.tab !== "chords" || st.chSub !== "train") ctStop(); });
+// ===================== Accordi: tutti gli accordi e intervalli =====================
+// "Tutti gli accordi": ogni tipo con sigla, nome, formula e note nella tonica scelta; si ascolta e si apre nella libreria.
+// "Intervalli": dall'unisono all'ottava, con semitoni, toni, altri nomi, esempi da ascoltare e le forme sul manico
+// (accordatura standard: fra corde vicine c'è una 4ª giusta, fra Sol e Si una 3ª maggiore).
+const chMidis = (r, type) => type.deg.map(d => 48 + mod12(r.pc - 48) + parseDeg(d).semi + (degNum(d) > 7 ? 12 : 0));
+const rootKeysHtml = () => `<div class="rootkeys" role="group" aria-label="Tonica">${ROOTS.map(([l, a], i) =>
+  `<button class="rootkey${a ? " acc" : ""}" data-caroot="${i}" aria-pressed="${i === st.root}">${noteName({ li: LETTERS.indexOf(l), acc: a })}</button>`).join("")}</div>`;
+const degChips = degs => degs.map(d => `<span class="chip static ${degClass(d)}${d === "1" ? " root" : ""}">${degLabel(d)}</span>`).join("");
+
+// ---- Tutti gli accordi
+function caRender() {
+  const el = $("chMore"), r = rootFrom(st.root), fam = st.caFam || "all";
+  const fams = CH_FAMS.filter(([f]) => f === "all" || CHORD_TYPES.some(t => t.fam === f));
+  const groups = fams.filter(([f]) => f !== "all" && (fam === "all" || fam === f)).map(([f, name]) => {
+    const list = CHORD_TYPES.filter(t => t.fam === f).sort((a, b) => a.deg.length - b.deg.length);   // dai più semplici
+    const rows = list.map(t => {
+      const notes = t.deg.map(d => spell(r.li, r.pc, d));
+      return `<tr><td class="ca-sym"><button class="ca-play" type="button" data-caplay="${t.id}" aria-label="Ascolta ${chordName(r, t)}">▶</button><b>${chordName(r, t)}</b></td>
+        <td class="ca-name">${t.name}</td><td class="ca-f"><span class="chips">${degChips(t.deg)}</span></td>
+        <td class="ca-n">${notes.map(noteName).join(" ")}</td>
+        <td class="ca-go"><button class="btn" type="button" data-caopen="${t.id}">Diteggiature</button></td></tr>`;
+    }).join("");
+    return `<section class="ca-fam"><h3>${name} <small>${list.length}</small></h3><p class="hint">${FAM_TEXT[f] || ""}</p>
+      <table class="ca-tab"><thead><tr><th>Sigla</th><th>Nome</th><th>Formula</th><th>Note</th><th></th></tr></thead><tbody>${rows}</tbody></table></section>`;
+  }).join("");
+  el.innerHTML = `<div class="board-head"><h2>Tutti gli accordi in ${noteName(r)}</h2></div>
+    <p class="hint">Ogni accordo è una fondamentale (1) più alcuni gradi della scala maggiore, alterati con ♭ e ♯. Conoscendo la formula si trovano le note in qualsiasi tonalità: scegli la tonica e la tabella si aggiorna. ▶ per ascoltarlo, "Diteggiature" per vederlo sul manico.</p>
+    ${rootKeysHtml()}
+    <div class="seg seg-wrap ca-fams" role="tablist">${fams.map(([f, n]) => `<button data-cafam="${f}" aria-pressed="${f === fam}">${n}</button>`).join("")}</div>
+    ${groups}`;
+}
+
+// ---- Intervalli
+// [semitoni, nome, altri nomi, grado, esempi da ascoltare (inizio di brani noti)]
+const IV = [
+  [0, "Unisono", "", "1", "Due volte la stessa nota: «Tanti auguri a te» (prime due note)."],
+  [1, "Seconda minore", "semitono", "b2", "Il tema dello «Squalo»; «Für Elise» (prime due note, scendendo)."],
+  [2, "Seconda maggiore", "tono · terza diminuita", "2", "«Fra Martino campanaro»; «Tanti auguri» (2ª e 3ª nota)."],
+  [3, "Terza minore", "seconda aumentata", "b3", "«Greensleeves»; il riff di «Smoke on the Water»."],
+  [4, "Terza maggiore", "quarta diminuita", "3", "«Oh When the Saints»; «Kumbaya»."],
+  [5, "Quarta giusta", "terza aumentata", "4", "La marcia nuziale di Wagner; «Auld Lang Syne»."],
+  [6, "Tritono", "quarta aumentata · quinta diminuita · metà dell'ottava", "b5", "La sigla dei «Simpson»; «Maria» da West Side Story."],
+  [7, "Quinta giusta", "sesta diminuita", "5", "Il tema di «Star Wars»; «Brilla brilla la stellina» (2ª e 3ª nota)."],
+  [8, "Sesta minore", "quinta aumentata", "b6", "«Manhã de Carnaval» (Orfeo negro); «The Entertainer» (dopo le prime note)."],
+  [9, "Sesta maggiore", "settima diminuita", "6", "«My Bonnie»; «Jingle Bells» (la strofa, «Dashing through the snow»)."],
+  [10, "Settima minore", "sesta aumentata", "b7", "Il tema originale di «Star Trek»; «Somewhere» da West Side Story."],
+  [11, "Settima maggiore", "", "7", "Il ritornello di «Take On Me» (sul «me»)."],
+  [12, "Ottava", "", "1", "«Somewhere Over the Rainbow» (prime due note)."],
+];
+const ivTones = s => { const t = Math.floor(s / 2); return s % 2 ? (t ? `${t} ½` : "½") : String(t); };
+// Forme sul manico: corde coinvolte e spostamento in tasti della seconda nota rispetto alla prima
+function ivShapes(semi) {
+  const out = [];
+  if (semi > 0 && semi <= 5) out.push({ nm: "Sulla stessa corda", span: 0, off: semi });
+  const add = (nm, span, off) => { if (off >= -3 && off <= 4) out.push({ nm, span, off }); };
+  if (semi >= 1) { add("Corda vicina", 1, semi - 5); add("Corda vicina, dalla Sol alla Si", 1, semi - 4); }
+  if (semi >= 6) { add("Saltando una corda", 2, semi - 10); add("Saltando una corda, attraverso la Si", 2, semi - 9); }
+  return out;
+}
+function ivSvg(sh, deg) {
+  const nS = sh.span + 1, lo = Math.min(0, sh.off), hi = sh.span ? Math.max(0, sh.off) : sh.off, rows = Math.max(4, hi - lo + 2);
+  const cs = 26, rh = 24, padL = 14, padT = 12, W = padL * 2 + Math.max(1, nS - 1) * cs, H = padT * 2 + rows * rh;
+  const xs = s => nS === 1 ? W / 2 : padL + s * cs, y = f => padT + (f - lo + 0.5) * rh;
+  const x0 = nS === 1 ? W / 2 - 10 : padL, x1 = nS === 1 ? W / 2 + 10 : padL + (nS - 1) * cs;
+  let h = `<svg class="chsvg iv-svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${sh.nm}">`;
+  h += `<rect x="${x0}" y="${padT}" width="${x1 - x0}" height="${rows * rh}" fill="var(--wood-1)"/>`;
+  for (let k = 0; k <= rows; k++) h += `<rect x="${x0 - 1}" y="${padT + k * rh - 1}" width="${x1 - x0 + 2}" height="2" fill="var(--fret)"/>`;
+  for (let s = 0; s < nS; s++) h += `<line x1="${xs(s)}" x2="${xs(s)}" y1="${padT}" y2="${padT + rows * rh}" stroke="var(--string)" stroke-width="${(1.6 - s * 0.3).toFixed(2)}"/>`;
+  const dot = (s, f, d, root) => `<g class="n ${degClass(d)}${root ? " root" : ""}" transform="translate(${xs(s)},${y(f).toFixed(1)})"><circle r="9.5"/><text>${degLabel(d)}</text></g>`;
+  h += dot(0, 0, "1", true) + dot(sh.span, sh.off, deg === "1" ? "8" : deg, false);
+  return h + "</svg>";
+}
+function ivRender() {
+  const el = $("chMore"), r = rootFrom(st.root);
+  const cards = IV.map(([semi, name, alt, deg, ex], i) => {
+    const second = spell(r.li, r.pc, semi === 12 ? "1" : deg), shapes = ivShapes(semi);
+    return `<article class="iv-card" id="iv${semi}">
+      <header><div class="iv-num"><b>${semi}</b><small>semitoni</small></div>
+        <div class="iv-title"><h3>${name}</h3>${alt ? `<span class="iv-alt">anche: ${alt}</span>` : ""}
+          <span class="iv-meta">${ivTones(semi)} ${semi <= 2 ? "tono" : "toni"} · <span class="chips">${degChips(semi === 12 ? ["1", "8"] : semi ? ["1", deg] : ["1"])}</span> · ${noteName(r)} → ${noteName(second)}</span></div>
+        <div class="iv-play"><button class="btn" type="button" data-ivplay="${i}" data-how="mel">▶ Una dopo l'altra</button>${semi ? `<button class="btn" type="button" data-ivplay="${i}" data-how="arm">▶ Insieme</button>` : ""}</div></header>
+      <p class="iv-ex"><span class="label">Lo senti in</span> ${ex}</p>
+      ${shapes.length ? `<div class="iv-shapes">${shapes.map(sh => `<figure>${ivSvg(sh, deg)}<figcaption>${sh.nm}</figcaption></figure>`).join("")}</div>` : ""}
+    </article>`;
+  }).join("");
+  el.innerHTML = `<div class="board-head"><h2>Intervalli</h2></div>
+    <p class="hint">Un intervallo è la distanza fra due note, contata in semitoni (un tasto = un semitono, due tasti = un tono). Il nome viene dal grado della scala maggiore che raggiunge: dalla tonica alla 3ª maggiore ci sono 4 semitoni, alla 5ª giusta 7. Ogni intervallo ha un suono suo: ascoltalo e collegalo a un brano che conosci.</p>
+    <p class="hint">Sul manico ogni intervallo ha una forma fissa che puoi spostare ovunque: la nota rossa è la partenza. Fra due corde vicine c'è una 4ª giusta, tranne fra Sol e Si (3ª maggiore): quando attraversi la corda Si la seconda nota sale di un tasto.</p>
+    ${rootKeysHtml()}
+    <nav class="iv-jump" aria-label="Vai all'intervallo">${IV.map(([semi, name]) => `<a href="#iv${semi}" data-ivjump="${semi}"><b>${semi}</b>${name.replace("Seconda", "2ª").replace("Terza", "3ª").replace("Quarta", "4ª").replace("Quinta", "5ª").replace("Sesta", "6ª").replace("Settima", "7ª").replace(" minore", " min").replace(" maggiore", " magg").replace(" giusta", "")}</a>`).join("")}</nav>
+    <div class="iv-list">${cards}</div>`;
+}
+
+$("chMore").addEventListener("click", e => {
+  const rk = e.target.closest("[data-caroot]");
+  if (rk) { st.root = +rk.dataset.caroot; save(); renderAll(); return; }
+  const fb = e.target.closest("[data-cafam]");
+  if (fb) { st.caFam = fb.dataset.cafam; save(); caRender(); return; }
+  const pl = e.target.closest("[data-caplay]");
+  if (pl) { playVoicing(chMidis(rootFrom(st.root), ctById(pl.dataset.caplay))); return; }
+  const op = e.target.closest("[data-caopen]");
+  if (op) { st.chType = op.dataset.caopen; st.chBass = -1; st.chSub = null; st.chView = st.chLib || "caged"; save(); renderAll(); window.scrollTo(0, 0); return; }
+  const jp = e.target.closest("[data-ivjump]");
+  if (jp) { e.preventDefault(); $("iv" + jp.dataset.ivjump)?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+  const iv = e.target.closest("[data-ivplay]");
+  if (iv) {
+    const semi = IV[+iv.dataset.ivplay][0], base = 52 + mod12(rootFrom(st.root).pc - 52);
+    if (iv.dataset.how === "arm") { playMidi(base, 0, 0.4); playMidi(base + semi, 0, 0.4); }
+    else { playMidi(base, 0, 0.45); playMidi(base + semi, 0.55, 0.45); }
+  }
+});
 // ===================== Tonalità: circolo delle quinte e regolo =====================
 const CIRCLE = [["C",0],["G",0],["D",0],["A",0],["E",0],["B",0],["F",1],["D",-1],["A",-1],["E",-1],["B",-1],["F",0]];
 const SHARPS = ["F","C","G","D","A","E","B"], FLATS = ["B","E","A","D","G","C","F"];
@@ -4239,7 +4400,7 @@ function renderAll() {
     library: "I tuoi brani, salvati su questo dispositivo con tratti e accordi.",
     prog: "Scrivi gli accordi della canzone: per ogni accordo vedi quale modo suonare e dove.",
     box: "Il suono di ogni modo sulla stessa tonica e i suoi box, validi in qualsiasi tonalità.",
-    chords: st.chSub === "train" ? "Cambi più veloci e forme a memoria." : st.chView === "id" ? "Tocca i tasti e scopri il nome dell'accordo." : "Tutti gli accordi e tutti i modi di suonarli.",
+    chords: st.chSub === "train" ? "Cambi più veloci e forme a memoria." : st.chSub === "all" ? "Ogni tipo di accordo con la sua formula, in qualsiasi tonalità." : st.chSub === "int" ? "Le distanze fra due note: come si chiamano, come suonano, dove sono sul manico." : st.chView === "id" ? "Tocca i tasti e scopri il nome dell'accordo." : "Tutti gli accordi e tutti i modi di suonarli.",
     keys: "Il circolo delle quinte e, per ogni tonalità, armatura, accordi, modi e funzioni.",
     ruler: "Un regolo musicale: scegli la tonica e leggi le note di modi, scale e accordi.",
     ear: "Allena l'orecchio per livelli: note, intervalli, scale e modi, accordi, giri.",
@@ -4918,7 +5079,7 @@ const SECTIONS = [
   { id: "player", name: "Player", tabs: ["library", "player"], sub: [["library", "Libreria"], ["player", "Brano"]] },
   { id: "scale", name: "Scale", tabs: ["scale", "keys", "ruler"], sub: [["scale", "Manico"], ["keys", "Tonalità"], ["ruler", "Regolo"]] },
   { id: "modes", name: "Improvvisa", tabs: ["prog", "box"], sub: [["prog", "Sulla progressione"], ["box", "Modi"]] },
-  { id: "chords", name: "Accordi", tabs: ["chords"], sub: [["lib", "Libreria"], ["id", "Che accordo è?"], ["train", "Allenati"]] },
+  { id: "chords", name: "Accordi", tabs: ["chords"], sub: [["lib", "Libreria"], ["all", "Tutti gli accordi"], ["int", "Intervalli"], ["id", "Che accordo è?"], ["train", "Allenati"]] },
   { id: "practice", name: "Pratica", tabs: PERSONALE ? ["ear", "tuner", "drill"] : ["ear", "tuner"], sub: PERSONALE ? [["ear", "Orecchio"], ["drill", "Suona"], ["tuner", "Accordatore"]] : [["ear", "Orecchio"], ["tuner", "Accordatore"]] },
 ];
 const secOf = tab => SECTIONS.find(s => s.tabs.includes(tab)) || SECTIONS[1];
@@ -4928,7 +5089,7 @@ function renderNav() {
   $("sideNav").innerHTML = SECTIONS.map(s => item(s, "navitem")).join("");
   $("bottomNav").innerHTML = SECTIONS.map(s => item(s, "bnav")).join("");
   $("secTitle").textContent = sec.name;
-  const subSel = sec.id === "chords" ? (st.chSub === "train" ? "train" : st.chView === "id" ? "id" : "lib") : st.tab;
+  const subSel = sec.id === "chords" ? (["train", "all", "int"].includes(st.chSub) ? st.chSub : st.chView === "id" ? "id" : "lib") : st.tab;
   $("subnav").innerHTML = sec.sub ? sec.sub.map(([v, n]) => `<button role="tab" data-sub="${v}" aria-selected="${v === subSel}">${n}</button>`).join("") : "";
 }
 function goTab(tab) {
@@ -4945,8 +5106,10 @@ document.addEventListener("click", e => {
 $("subnav").addEventListener("click", e => {
   const b = e.target.closest("[data-sub]"); if (!b) return;
   if (secOf(st.tab).id === "chords") {
-    if (b.dataset.sub === "train") st.chSub = "train";
-    else { st.chSub = null; if (typeof ctStop === "function") ctStop(); st.chView = b.dataset.sub === "id" ? "id" : (st.chLib || "caged"); }
+    const v = b.dataset.sub;
+    if (v !== "train" && typeof ctStop === "function") ctStop();
+    if (["train", "all", "int"].includes(v)) st.chSub = v;
+    else { st.chSub = null; st.chView = v === "id" ? "id" : (st.chLib || "caged"); }
     save(); renderAll();
   }
   else goTab(b.dataset.sub);
